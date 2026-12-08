@@ -6,6 +6,8 @@ import { PdfExportService } from '../services/pdf-export.service';
 import { TransactionService } from '../services/transaction.service';
 import { ToastService } from '../services/toast.service';
 
+import { localDay, todayLocalISO } from '../services/money-calc';
+
 @Component({
   selector: 'app-pdf-export-modal',
   standalone: true,
@@ -163,7 +165,7 @@ import { ToastService } from '../services/toast.service';
 })
 export class PdfExportModalComponent {
   filterType: 'month' | 'range' = 'month';
-  selectedMonth: string = new Date().toISOString().substring(0, 7);
+  selectedMonth: string = todayLocalISO().substring(0, 7);
   startDate: string = '';
   endDate: string = '';
   rangePreset: '3months' | '6months' | 'year' | 'custom' = '3months';
@@ -212,8 +214,8 @@ export class PdfExportModalComponent {
         return;
     }
 
-    this.startDate = startDate.toISOString().split('T')[0];
-    this.endDate = endDate.toISOString().split('T')[0];
+    this.startDate = localDay(startDate);
+    this.endDate = localDay(endDate);
     this.updateTransactionCount();
   }
 

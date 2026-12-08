@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { environment } from '../../environments/environment';
 import { Observable } from 'rxjs';
 
 export interface Person {
@@ -14,8 +15,7 @@ export interface Person {
   providedIn: 'root'
 })
 export class PeopleService {
-  // private apiUrl = 'http://localhost:5000/api/people';
-  private apiUrl = 'https://moneymanager-d72u.onrender.com/api/people';
+  private apiUrl = `${environment.apiBaseUrl}/people`;
 
   constructor(private http: HttpClient) {}
 

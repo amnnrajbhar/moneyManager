@@ -1,20 +1,21 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { environment } from '../../environments/environment';
 import { Observable } from 'rxjs';
 
 @Injectable({
   providedIn: 'root'
 })
 export class UserBalanceService {
-  private apiUrl = 'https://moneymanager-d72u.onrender.com/api/user-balance';
+  private apiUrl = `${environment.apiBaseUrl}/user-balance`;
 
   constructor(private http: HttpClient) { }
 
-  getUserBalance(): Observable<{customBalance: number}> {
-    return this.http.get<{customBalance: number}>(this.apiUrl);
+  getOpeningBalance(): Observable<{ openingBalance: number }> {
+    return this.http.get<{ openingBalance: number }>(this.apiUrl);
   }
 
-  updateUserBalance(customBalance: number): Observable<any> {
-    return this.http.put(this.apiUrl, { customBalance });
+  updateOpeningBalance(openingBalance: number): Observable<{ openingBalance: number }> {
+    return this.http.put<{ openingBalance: number }>(this.apiUrl, { openingBalance });
   }
 }

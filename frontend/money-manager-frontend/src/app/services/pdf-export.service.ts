@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import html2pdf from 'html2pdf.js';
+import { CashEvent, cashEvents, transactionDay, loanDirection, round2 } from './money-calc';
 
 export interface PDFExportOptions {
   transactions: any[];
@@ -16,33 +17,27 @@ export class PdfExportService {
   generateTransactionPDF(options: PDFExportOptions): void {
     const { transactions, startDate, endDate, month } = options;
 
-    // Filter transactions by date range or month
-    let filteredTransactions = transactions;
-    if (startDate && endDate) {
-      filteredTransactions = transactions.filter(t => {
-        const tDate = new Date(t.date);
-        return tDate >= startDate && tDate <= endDate;
-      });
-    } else if (month) {
-      filteredTransactions = transactions.filter(t => {
-        const tDate = new Date(t.date);
-        return tDate.toISOString().substring(0, 7) === month;
-      });
-    }
+    // Compare calendar days ('YYYY-MM-DD') so timezones can't shift a row into the wrong period
+    const startDay = startDate ? startDate.toISOString().slice(0, 10) : '';
+    const endDay = endDate ? endDate.toISOString().slice(0, 10) : '';
+    const inPeriod = (day: string): boolean => {
+      if (startDay && endDay) return day >= startDay && day <= endDay;
+      if (month) return day.slice(0, 7) === month;
+      return true;
+    };
 
-    // Calculate summary
-    const totalIncome = filteredTransactions
-      .filter(t => t.type === 'income' || (t.type === 'Borrowed' && t.category === 'Lent Money'))
-      .reduce((sum, t) => sum + t.amount, 0);
+    // Income / expense only: loans are debts, not earnings or spending
+    const periodTransactions = transactions.filter(t => inPeriod(transactionDay(t)));
+    const totalIncome = round2(periodTransactions.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0));
+    const totalExpense = round2(periodTransactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0));
+    const balance = round2(totalIncome - totalExpense);
 
-    const totalExpense = filteredTransactions
-      .filter(t => t.type === 'expense' || (t.type === 'Borrowed' && t.category === 'Borrowed Money'))
-      .reduce((sum, t) => sum + t.amount, 0);
-
-    const balance = totalIncome - totalExpense;
+    // Every cash movement in the period, including loans given/taken and repaid
+    const events = cashEvents(transactions).filter(e => inPeriod(e.day));
+    const netCashChange = round2(events.reduce((sum, e) => sum + e.amount, 0));
 
     // Generate HTML content
-    const htmlContent = this.generateHTMLContent(filteredTransactions, totalIncome, totalExpense, balance, month, startDate, endDate);
+    const htmlContent = this.generateHTMLContent(events, totalIncome, totalExpense, balance, netCashChange, month, startDate, endDate);
 
     // PDF options
     const opt = {
@@ -57,7 +52,7 @@ export class PdfExportService {
     html2pdf().set(opt).from(htmlContent).save();
   }
 
-  private generateHTMLContent(transactions: any[], totalIncome: number, totalExpense: number, balance: number, month?: string, startDate?: Date, endDate?: Date): string {
+  private generateHTMLContent(events: CashEvent[], totalIncome: number, totalExpense: number, balance: number, netCashChange: number, month?: string, startDate?: Date, endDate?: Date): string {
     const dateRange = month 
       ? `Month: ${new Date(month).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`
       : `${startDate?.toLocaleDateString()} - ${endDate?.toLocaleDateString()}`;
@@ -67,28 +62,24 @@ export class PdfExportService {
     const incomePercent = total > 0 ? (totalIncome / total) * 100 : 50;
     const expensePercent = total > 0 ? (totalExpense / total) * 100 : 50;
 
-    const sortedTransactions = transactions.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     let runningBalance = 0;
-    
-    const transactionRows = sortedTransactions
-      .map((t, index) => {
-        const transactionType = this.getTransactionType(t);
-        const isIncome = transactionType === 'Income';
-        const isExpense = transactionType === 'Expense';
-        const isBorrowed = transactionType === 'Borrowing';
-        
-        const debit = isExpense ? t.amount : 0;
-        const credit = isIncome ? t.amount : 0;
-        runningBalance += credit - debit;
-        
-        const bgColor = isBorrowed ? '#fef9c3' : (index % 2 === 0 ? '#f0f9ff' : '#ffffff');
+
+    const transactionRows = events
+      .map((e, index) => {
+        const t = e.transaction;
+        const isLoan = t.type === 'Borrowed';
+        const debit = e.amount < 0 ? -e.amount : 0;
+        const credit = e.amount > 0 ? e.amount : 0;
+        runningBalance = round2(runningBalance + e.amount);
+
+        const bgColor = isLoan ? '#fef9c3' : (index % 2 === 0 ? '#f0f9ff' : '#ffffff');
         return `
         <tr style="background: ${bgColor};">
-          <td style="padding: 8px; border: 1px solid #e5e7eb;">${new Date(t.date).toLocaleDateString()}</td>
-          <td style="padding: 8px; border: 1px solid #e5e7eb;">${t.category}</td>
+          <td style="padding: 8px; border: 1px solid #e5e7eb;">${new Date(e.day).toLocaleDateString()}</td>
+          <td style="padding: 8px; border: 1px solid #e5e7eb;">${this.rowLabel(e)}</td>
           <td style="padding: 8px; border: 1px solid #e5e7eb; text-align: right; font-family: 'Courier New', monospace; color: ${debit > 0 ? '#dc2626' : '#666'};">₹${debit > 0 ? this.formatCurrency(debit) : '-'}</td>
           <td style="padding: 8px; border: 1px solid #e5e7eb; text-align: right; font-family: 'Courier New', monospace; color: ${credit > 0 ? '#16a34a' : '#666'};">₹${credit > 0 ? this.formatCurrency(credit) : '-'}</td>
-          <td style="padding: 8px; border: 1px solid #e5e7eb; text-align: right; font-family: 'Courier New', monospace; font-weight: bold; color: ${runningBalance >= 0 ? '#16a34a' : '#dc2626'};">₹${this.formatCurrency(Math.abs(runningBalance))}</td>
+          <td style="padding: 8px; border: 1px solid #e5e7eb; text-align: right; font-family: 'Courier New', monospace; font-weight: bold; color: ${runningBalance >= 0 ? '#16a34a' : '#dc2626'};">${runningBalance < 0 ? '-' : ''}₹${this.formatCurrency(Math.abs(runningBalance))}</td>
           <td style="padding: 8px; border: 1px solid #e5e7eb;">${t.note || '-'}</td>
         </tr>
       `;
@@ -122,8 +113,12 @@ export class PdfExportService {
                   <td style="padding: 10px; text-align: right; color: #dc2626; font-size: 14px;">₹${this.formatCurrency(totalExpense)}</td>
                 </tr>
                 <tr style="border-top: 2px solid #f97316;">
-                  <td style="padding: 10px; font-weight: bold; font-size: 18px;">Balance:</td>
-                  <td style="padding: 10px; text-align: right; font-weight: bold; font-size: 18px; color: ${balance >= 0 ? '#16a34a' : '#dc2626'};">₹${this.formatCurrency(Math.abs(balance))}</td>
+                  <td style="padding: 10px; font-weight: bold; font-size: 18px;">Savings (Income − Expense):</td>
+                  <td style="padding: 10px; text-align: right; font-weight: bold; font-size: 18px; color: ${balance >= 0 ? '#16a34a' : '#dc2626'};">${balance < 0 ? '-' : ''}₹${this.formatCurrency(Math.abs(balance))}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 10px; font-size: 12px; color: #666;">Net cash change (incl. loans):</td>
+                  <td style="padding: 10px; text-align: right; font-size: 12px; color: ${netCashChange >= 0 ? '#16a34a' : '#dc2626'};">${netCashChange < 0 ? '-' : ''}₹${this.formatCurrency(Math.abs(netCashChange))}</td>
                 </tr>
               </table>
             </div>
@@ -168,13 +163,12 @@ export class PdfExportService {
     `;
   }
 
-  private getTransactionType(transaction: any): string {
-    if (transaction.type === 'income' || (transaction.type === 'Borrowed' && transaction.category === 'Lent Money')) {
-      return 'Income';
-    } else if (transaction.type === 'Borrowed') {
-      return 'Borrowing';
-    }
-    return 'Expense';
+  private rowLabel(e: CashEvent): string {
+    const t = e.transaction;
+    if (t.type !== 'Borrowed') return t.category;
+    const lent = loanDirection(t) === 'lent';
+    if (e.kind === 'repayment') return lent ? 'Repayment received' : 'You repaid loan';
+    return lent ? 'Lent money' : 'Borrowed money';
   }
 
   private formatCurrency(amount: number): string {

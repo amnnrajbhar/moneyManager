@@ -6,6 +6,8 @@ import { TransactionService, Transaction } from '../services/transaction.service
 import { PeopleService, Person } from '../services/people.service';
 import { ToastService } from '../services/toast.service';
 
+import { todayLocalISO } from '../services/money-calc';
+
 @Component({
   selector: 'app-edit-transaction',
   standalone: true,
@@ -189,7 +191,7 @@ export class EditTransactionComponent implements OnInit {
       amount: ['', [Validators.required, Validators.min(0.01)]],
       category: ['', Validators.required],
       person: [''],
-      date: [new Date().toISOString().split('T')[0], Validators.required],
+      date: [todayLocalISO(), Validators.required],
       note: ['']
     });
   }
@@ -227,6 +229,10 @@ export class EditTransactionComponent implements OnInit {
         ...this.transactionForm.value,
         amount: parseFloat(this.transactionForm.value.amount)
       };
+      // A person only belongs on loans
+      if (transaction.type !== 'Borrowed' || !transaction.person) {
+        delete transaction.person;
+      }
 
       this.transactionService.updateTransaction(this.transactionId, transaction).subscribe({
         next: () => {
@@ -235,7 +241,7 @@ export class EditTransactionComponent implements OnInit {
         },
         error: (err) => {
           console.error('Error updating transaction:', err);
-          this.toastService.show('Failed to update transaction');
+          this.toastService.show(err.error?.message || 'Failed to update transaction');
           this.loading = false;
         }
       });

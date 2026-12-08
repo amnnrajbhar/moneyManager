@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { environment } from '../../environments/environment';
 import { Observable } from 'rxjs';
 
 export interface Portfolio {
@@ -10,13 +11,15 @@ export interface Portfolio {
   buyPrice: number;
   currentPrice: number;
   date: string;
+  /** When currentPrice was last set. */
+  priceUpdatedAt?: string;
 }
 
 @Injectable({
   providedIn: 'root'
 })
 export class PortfolioService {
-  private apiUrl = 'https://moneymanager-d72u.onrender.com/api/portfolio';
+  private apiUrl = `${environment.apiBaseUrl}/portfolio`;
 
   constructor(private http: HttpClient) { }
 
@@ -26,6 +29,14 @@ export class PortfolioService {
 
   addPortfolioItem(item: Portfolio): Observable<Portfolio> {
     return this.http.post<Portfolio>(this.apiUrl, item);
+  }
+
+  updatePortfolioItem(id: string, item: Partial<Portfolio>): Observable<Portfolio> {
+    return this.http.put<Portfolio>(`${this.apiUrl}/${id}`, item);
+  }
+
+  updatePrice(id: string, currentPrice: number): Observable<Portfolio> {
+    return this.http.patch<Portfolio>(`${this.apiUrl}/${id}/price`, { currentPrice });
   }
 
   deletePortfolioItem(id: string): Observable<any> {

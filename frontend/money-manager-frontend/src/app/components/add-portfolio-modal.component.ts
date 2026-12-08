@@ -4,6 +4,8 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { Portfolio } from '../services/portfolio.service';
 
+import { todayLocalISO } from '../services/money-calc';
+
 @Component({
   selector: 'app-add-portfolio-modal',
   standalone: true,
@@ -12,7 +14,7 @@ import { Portfolio } from '../services/portfolio.service';
     <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full mx-4">
       <div class="bg-white rounded-t-2xl border-b border-gray-200 px-6 py-4">
         <div class="flex items-center justify-between">
-          <h2 class="text-xl font-bold text-gray-900">Add Investment</h2>
+          <h2 class="text-xl font-bold text-gray-900">{{ isEdit ? 'Edit Investment' : 'Add Investment' }}</h2>
           <button
             type="button"
             (click)="onCancel()"
@@ -109,7 +111,7 @@ import { Portfolio } from '../services/portfolio.service';
               [disabled]="portfolioForm.invalid"
               class="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all font-medium"
             >
-              Add Investment
+              {{ isEdit ? 'Save Changes' : 'Add Investment' }}
             </button>
           </div>
         </form>
@@ -119,19 +121,23 @@ import { Portfolio } from '../services/portfolio.service';
 })
 export class AddPortfolioModalComponent {
   portfolioForm: FormGroup;
+  isEdit = false;
 
   constructor(
     private fb: FormBuilder,
     private dialogRef: MatDialogRef<AddPortfolioModalComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: any
+    @Inject(MAT_DIALOG_DATA) public data: { item?: Portfolio } | null
   ) {
+    const item = data?.item;
+    this.isEdit = !!item;
     this.portfolioForm = this.fb.group({
-      name: ['', Validators.required],
-      type: ['stocks', Validators.required],
-      quantity: [1, [Validators.required, Validators.min(0.01)]],
-      buyPrice: ['', [Validators.required, Validators.min(0.01)]],
-      currentPrice: ['', [Validators.required, Validators.min(0.01)]],
-      date: [new Date().toISOString().split('T')[0], Validators.required]
+      name: [item?.name ?? '', Validators.required],
+      type: [item?.type ?? 'stocks', Validators.required],
+      quantity: [item?.quantity ?? 1, [Validators.required, Validators.min(0.0001)]],
+      buyPrice: [item?.buyPrice ?? '', [Validators.required, Validators.min(0)]],
+      currentPrice: [item?.currentPrice ?? '', [Validators.required, Validators.min(0)]],
+      // Stored dates are calendar days at UTC midnight
+      date: [item ? new Date(item.date).toISOString().slice(0, 10) : todayLocalISO(), Validators.required]
     });
   }
 

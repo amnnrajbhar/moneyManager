@@ -7,6 +7,8 @@ import { TransactionService } from '../services/transaction.service';
 import { PeopleService, Person } from '../services/people.service';
 import { ToastService } from '../services/toast.service';
 
+import { todayLocalISO } from '../services/money-calc';
+
 @Component({
   selector: 'app-add-transaction',
   standalone: true,
@@ -374,7 +376,7 @@ export class AddTransactionComponent {
       amount: ['', [Validators.required, Validators.min(0.01)]],
       category: ['', Validators.required],
       person: [''],
-      date: [new Date().toISOString().split('T')[0], Validators.required],
+      date: [todayLocalISO(), Validators.required],
       note: ['']
     });
     
@@ -403,7 +405,7 @@ export class AddTransactionComponent {
         },
         error: (err) => {
           this.error = err.error?.message || 'Failed to add transaction';
-          this.toastService.show('Failed to add transaction');
+          this.toastService.show(this.error);
           this.loading = false;
         }
       });
@@ -470,7 +472,7 @@ export class AddTransactionComponent {
       },
       error: (err) => {
         console.error('Error updating person:', err);
-        this.toastService.show('Failed to update person');
+        this.toastService.show(err.error?.message || 'Failed to update person');
       }
     });
   }
@@ -488,7 +490,7 @@ export class AddTransactionComponent {
           },
           error: (err) => {
             console.error('Error deleting person:', err);
-            this.toastService.show('Failed to delete person');
+            this.toastService.show(err.error?.message || 'Failed to delete person');
           }
         });
       }
