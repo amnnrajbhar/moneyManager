@@ -12,9 +12,11 @@ import { UserBalanceService } from '../services/user-balance.service';
 import { ToastService } from '../services/toast.service';
 import { SeoService } from '../services/seo.service';
 import { QuickAddService } from '../services/quick-add.service';
-import { ExpensesModalComponent } from './expenses-modal.component';
-import { IncomeModalComponent } from './income-modal.component';
+import { TransactionListModalComponent } from './transaction-list-modal.component';
 import { PdfExportModalComponent } from './pdf-export-modal.component';
+import { CountUpDirective } from './count-up.directive';
+import { EmiLoanService } from '../services/emi-loan.service';
+import { EmiLoan, summarizeLoan } from '../services/emi-calc';
 import {
   MoneySummary, summarize, dailyClosingBalances, openingBalanceFor, cashEffect, transactionDay,
   portfolioStats, loanStatus, outstandingAmount, localDay, todayLocalISO, round2
@@ -42,7 +44,7 @@ const PAGE_SIZE = 40;
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, CountUpDirective],
   template: `
     <main class="page">
       <!-- Header -->
@@ -65,7 +67,7 @@ const PAGE_SIZE = 40;
       <div class="grid lg:grid-cols-[1fr_380px] gap-5 items-start">
         <div class="space-y-5 min-w-0">
           <!-- Hero balance card -->
-          <section class="hero-card p-5 sm:p-6 animate-pop" style="animation-delay: 40ms">
+          <section class="hero-card p-5 sm:p-6 animate-pop transition-transform duration-500 ease-spring hover:scale-[1.01]" style="animation-delay: 40ms">
             <div class="relative z-[1]">
               <div class="flex items-center justify-between">
                 <p class="text-sm font-medium opacity-90">Cash balance</p>
@@ -74,10 +76,10 @@ const PAGE_SIZE = 40;
                 </button>
               </div>
               <p class="money text-[44px] sm:text-[52px] font-bold leading-none mt-2 mb-1">
-                <span *ngIf="summary.cashBalance < 0">−</span>₹{{ fmt(Math.abs(summary.cashBalance)) }}
+                <span *ngIf="summary.cashBalance < 0">−</span>₹<span [countUp]="summary.cashBalance" [countUpDecimals]="0"></span>
               </p>
               <p class="text-sm opacity-90">
-                Net worth <span class="font-semibold">{{ summary.netWorth < 0 ? '−' : '' }}₹{{ fmt(Math.abs(summary.netWorth)) }}</span>
+                Net worth <span class="font-semibold">{{ summary.netWorth < 0 ? '−' : '' }}₹<span [countUp]="summary.netWorth" [countUpDecimals]="0"></span></span>
               </p>
 
               <div class="grid grid-cols-3 gap-2 mt-5">
@@ -99,9 +101,12 @@ const PAGE_SIZE = 40;
 
           <!-- Quick actions -->
           <section class="grid grid-cols-4 gap-2 animate-pop" style="animation-delay: 80ms" aria-label="Quick add">
-            <button *ngFor="let a of quickActions" class="glass !rounded-[20px] py-3 flex flex-col items-center gap-1.5 active:scale-95 transition-transform"
-                    (click)="quickAdd.open({ kind: a.kind })">
-              <span class="icon-tile !w-10 !h-10 !rounded-full text-white text-base" [style.background]="a.color">
+            <button *ngFor="let a of quickActions; let i = index"
+                    class="group glass !rounded-[20px] py-3 flex flex-col items-center gap-1.5 animate-fade-up
+                           transition-all duration-300 ease-spring hover:-translate-y-1 active:scale-95"
+                    [style.animationDelay.ms]="100 + i * 50" (click)="quickAdd.open({ kind: a.kind })">
+              <span class="icon-tile !w-10 !h-10 !rounded-full text-white text-base shadow-md transition-transform duration-300 ease-spring group-hover:scale-110 group-hover:rotate-6"
+                    [style.background]="a.color">
                 <i class="fas" [class]="a.icon"></i>
               </span>
               <span class="text-[12px] font-semibold">{{ a.label }}</span>
@@ -134,7 +139,9 @@ const PAGE_SIZE = 40;
                   </span>
                 </div>
                 <div class="list-group">
-                  <button *ngFor="let t of g.items; trackBy: trackById" class="list-row" (click)="quickAdd.edit(t)">
+                  <button *ngFor="let t of g.items; let i = index; trackBy: trackById"
+                          class="list-row animate-fade-up active:scale-[0.99] transition-transform"
+                          [style.animationDelay.ms]="Math.min(i, 8) * 40" (click)="quickAdd.edit(t)">
                     <span class="icon-tile" [style.background]="meta(t).tint">{{ meta(t).emoji }}</span>
                     <span class="flex-1 min-w-0">
                       <span class="block font-medium truncate">{{ title(t) }}</span>
@@ -220,6 +227,37 @@ const PAGE_SIZE = 40;
               Averaging ₹{{ fmt(dailyAverage) }}/day · on track for ₹{{ fmtShort(projected) }} this month
             </p>
           </section>
+
+          <!-- EMI loans -->
+          <a routerLink="/emi-loans" class="group block relative overflow-hidden rounded-[26px] p-5 text-white
+                    bg-gradient-to-br from-slate-800 via-indigo-900 to-violet-800 shadow-xl shadow-indigo-900/20
+                    transition-all duration-500 ease-spring hover:-translate-y-1 active:scale-[0.98]">
+            <span class="absolute -right-10 -top-12 h-36 w-36 rounded-full bg-white/10 transition-transform duration-700 group-hover:scale-125"></span>
+            <div class="relative flex items-center justify-between mb-3">
+              <p class="text-sm font-semibold"><span class="mr-1">🏦</span>EMI loans</p>
+              <i class="fas fa-chevron-right text-xs opacity-70 transition-transform group-hover:translate-x-1"></i>
+            </div>
+            <ng-container *ngIf="emi.count > 0; else noEmi">
+              <p class="relative text-xs opacity-75">Outstanding</p>
+              <p class="relative money text-[28px] font-bold leading-tight">₹<span [countUp]="emi.outstanding" [countUpDecimals]="0"></span></p>
+              <div class="relative mt-3 h-1.5 rounded-full bg-white/20 overflow-hidden">
+                <span class="block h-full rounded-full bg-gradient-to-r from-emerald-300 to-teal-200 transition-all duration-1000" [style.width.%]="emi.repaidPercent"></span>
+              </div>
+              <p class="relative text-[11px] opacity-75 mt-1">{{ emi.repaidPercent }}% repaid · ₹{{ fmtShort(emi.monthly) }}/month</p>
+              <div *ngIf="emi.next" class="relative mt-3 flex items-center justify-between rounded-2xl bg-white/10 px-3 py-2 text-xs">
+                <span class="truncate">Next: {{ emi.next.name }}</span>
+                <span class="font-semibold shrink-0 ml-2" [class.text-rose-300]="emi.next.overdue">
+                  ₹{{ fmtShort(emi.next.amount) }} · {{ emi.next.due | date:'d MMM':'UTC' }}
+                </span>
+              </div>
+            </ng-container>
+            <ng-template #noEmi>
+              <p class="relative text-sm opacity-85">Track a home, car or personal loan — see your EMI, end date and how much a prepayment saves.</p>
+              <span class="relative inline-flex items-center gap-1 mt-3 text-xs font-semibold bg-white/15 rounded-full px-3 py-1.5">
+                <i class="fas fa-calculator"></i> Open EMI calculator
+              </span>
+            </ng-template>
+          </a>
         </aside>
       </div>
 
@@ -254,6 +292,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
     { kind: 'borrowed', label: 'Borrow', icon: 'fa-arrow-down-long', color: 'linear-gradient(135deg,#40a9ff,#007aff)' }
   ];
 
+  emi = { count: 0, outstanding: 0, monthly: 0, principal: 0, repaidPercent: 0, next: null as null | { name: string; amount: number; due: Date; overdue: boolean } };
+
   private peopleById = new Map<string, Person>();
   private closingByDay = new Map<string, number>();
   private sub?: Subscription;
@@ -268,6 +308,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     private dialog: MatDialog,
     private toastService: ToastService,
     private seoService: SeoService,
+    private emiLoanService: EmiLoanService,
     public quickAdd: QuickAddService
   ) {}
 
@@ -319,9 +360,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
       portfolio: this.portfolioService.getPortfolioItems().pipe(
         catchError(err => { console.error('Error loading portfolio:', err); return of([] as Portfolio[]); })
       ),
-      people: this.peopleService.getPeople().pipe(catchError(() => of([] as Person[])))
+      people: this.peopleService.getPeople().pipe(catchError(() => of([] as Person[]))),
+      emiLoans: this.emiLoanService.list().pipe(catchError(() => of([] as EmiLoan[])))
     }).subscribe({
-      next: ({ transactions, balance, portfolio, people }) => {
+      next: ({ transactions, balance, portfolio, people, emiLoans }) => {
+        this.emi = this.summarizeEmi(emiLoans);
         this.transactions = transactions;
         this.openingBalance = balance.openingBalance || 0;
         this.portfolioValue = portfolioStats(portfolio).value;
@@ -337,8 +380,23 @@ export class DashboardComponent implements OnInit, OnDestroy {
     });
   }
 
+  private summarizeEmi(loans: EmiLoan[]) {
+    const open = loans.map(l => ({ l, s: summarizeLoan(l) })).filter(x => !x.s.closed);
+    const outstanding = round2(open.reduce((t, x) => t + x.s.state.balance, 0));
+    const principal = open.reduce((t, x) => t + x.l.principal, 0);
+    const soonest = [...open].sort((a, b) => a.s.nextDue!.getTime() - b.s.nextDue!.getTime())[0];
+    return {
+      count: open.length,
+      outstanding,
+      monthly: round2(open.reduce((t, x) => t + x.s.state.emi, 0)),
+      principal,
+      repaidPercent: principal > 0 ? Math.round(((principal - outstanding) / principal) * 100) : 0,
+      next: soonest ? { name: soonest.l.name, amount: soonest.s.nextEmi, due: soonest.s.nextDue!, overdue: soonest.s.overdueBy > 0 } : null
+    };
+  }
+
   recalculate(): void {
-    this.summary = summarize(this.transactions, this.openingBalance, this.portfolioValue);
+    this.summary = summarize(this.transactions, this.openingBalance, this.portfolioValue, this.emi.outstanding);
     this.closingByDay = dailyClosingBalances(this.transactions, this.openingBalance);
     this.calculateMonth();
   }
@@ -469,18 +527,16 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   openExpensesModal(): void {
-    this.dialog.open(ExpensesModalComponent, {
-      data: { expenses: this.transactions.filter(t => t.type === 'expense') },
-      width: '95%', maxWidth: '600px', maxHeight: '85vh',
-      panelClass: 'custom-dialog-container', position: { top: '50px' }
+    this.dialog.open(TransactionListModalComponent, {
+      data: { kind: 'expense', transactions: this.transactions.filter(t => t.type === 'expense') },
+      width: '95%', maxWidth: '560px', maxHeight: '88vh', panelClass: 'custom-dialog-container'
     });
   }
 
   openIncomeModal(): void {
-    this.dialog.open(IncomeModalComponent, {
-      data: { incomes: this.transactions.filter(t => t.type === 'income') },
-      width: '95%', maxWidth: '600px', maxHeight: '85vh',
-      panelClass: 'custom-dialog-container', position: { top: '50px' }
+    this.dialog.open(TransactionListModalComponent, {
+      data: { kind: 'income', transactions: this.transactions.filter(t => t.type === 'income') },
+      width: '95%', maxWidth: '560px', maxHeight: '88vh', panelClass: 'custom-dialog-container'
     });
   }
 

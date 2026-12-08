@@ -1,6 +1,7 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { forkJoin, Subscription } from 'rxjs';
 import { TransactionService, Transaction } from '../services/transaction.service';
 import { PeopleService, Person } from '../services/people.service';
@@ -12,6 +13,8 @@ import {
   loanRepayments, RepaymentEntry, todayLocalISO, round2, transactionDay
 } from '../services/money-calc';
 import { avatarColor, initials } from '../services/categories';
+import { SegmentedComponent, SegmentOption } from './segmented.component';
+import { CountUpDirective } from './count-up.directive';
 
 type Filter = 'active' | 'owesMe' | 'iOwe' | 'settled';
 
@@ -38,13 +41,13 @@ const OVERDUE_DAYS = 30;
 @Component({
   selector: 'app-loans',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink, SegmentedComponent, CountUpDirective],
   template: `
     <main class="page page-narrow">
       <!-- Header -->
       <header class="flex items-end justify-between mb-5 animate-pop">
         <div>
-          <p class="caption font-medium">Money between you and others</p>
+          <a routerLink="/emi-loans" class="text-sm font-medium text-blue-600">Bank loans &amp; EMIs <i class="fas fa-chevron-right text-[10px]"></i></a>
           <h1 class="large-title">Loans</h1>
         </div>
         <div class="flex gap-2">
@@ -56,20 +59,24 @@ const OVERDUE_DAYS = 30;
 
       <!-- Summary -->
       <section class="grid grid-cols-2 gap-3 mb-3 animate-pop" style="animation-delay: 40ms">
-        <button class="glass p-4 text-left" (click)="filter = 'owesMe'" [attr.aria-pressed]="filter === 'owesMe'">
+        <button class="glass p-4 text-left transition-all duration-300 ease-spring hover:-translate-y-0.5 active:scale-[0.97]"
+                [class.ring-2]="filter === 'owesMe'" [class.ring-green-400]="filter === 'owesMe'"
+                (click)="filter = 'owesMe'" [attr.aria-pressed]="filter === 'owesMe'">
           <span class="icon-tile mb-3" style="background: rgba(52,199,89,.16); color: var(--text-green)">
             <i class="fas fa-arrow-down-long text-base"></i>
           </span>
           <p class="caption">Owed to you</p>
-          <p class="money text-[26px] font-bold text-pos leading-tight">₹{{ fmt(totals.owedToYou) }}</p>
+          <p class="money text-[26px] font-bold text-pos leading-tight">₹<span [countUp]="totals.owedToYou"></span></p>
           <p class="footnote mt-1">{{ countOwesMe }} {{ countOwesMe === 1 ? 'person' : 'people' }}</p>
         </button>
-        <button class="glass p-4 text-left" (click)="filter = 'iOwe'" [attr.aria-pressed]="filter === 'iOwe'">
+        <button class="glass p-4 text-left transition-all duration-300 ease-spring hover:-translate-y-0.5 active:scale-[0.97]"
+                [class.ring-2]="filter === 'iOwe'" [class.ring-red-400]="filter === 'iOwe'"
+                (click)="filter = 'iOwe'" [attr.aria-pressed]="filter === 'iOwe'">
           <span class="icon-tile mb-3" style="background: rgba(255,59,48,.13); color: var(--text-red)">
             <i class="fas fa-arrow-up-long text-base"></i>
           </span>
           <p class="caption">You owe</p>
-          <p class="money text-[26px] font-bold text-neg leading-tight">₹{{ fmt(totals.youOwe) }}</p>
+          <p class="money text-[26px] font-bold text-neg leading-tight">₹<span [countUp]="totals.youOwe"></span></p>
           <p class="footnote mt-1">{{ countIOwe }} {{ countIOwe === 1 ? 'person' : 'people' }}</p>
         </button>
       </section>
@@ -83,9 +90,8 @@ const OVERDUE_DAYS = 30;
       </div>
 
       <!-- Filter + search -->
-      <div class="seg mb-3" role="group" aria-label="Filter loans">
-        <button *ngFor="let f of filters" [attr.aria-pressed]="filter === f.id" (click)="filter = f.id">{{ f.label }}</button>
-      </div>
+      <app-segmented class="block mb-3" [options]="filters" [value]="filter" (valueChange)="filter = $event"
+                     label="Filter loans"></app-segmented>
       <div class="search mb-4">
         <i class="fas fa-magnifying-glass"></i>
         <input class="field" [(ngModel)]="query" placeholder="Search people" aria-label="Search people" />
@@ -103,9 +109,10 @@ const OVERDUE_DAYS = 30;
       </div>
 
       <!-- People -->
-      <div *ngIf="!loading && visible.length > 0" class="list-group animate-pop">
-        <ng-container *ngFor="let p of visible; trackBy: trackByKey">
-          <button class="list-row" (click)="toggle(p.key)" [attr.aria-expanded]="expanded === p.key">
+      <div *ngIf="!loading && visible.length > 0" class="list-group">
+        <ng-container *ngFor="let p of visible; let i = index; trackBy: trackByKey">
+          <button class="list-row animate-fade-up active:scale-[0.99] transition-transform" [style.animationDelay.ms]="Math.min(i, 10) * 45"
+                  (click)="toggle(p.key)" [attr.aria-expanded]="expanded === p.key">
             <!-- avatar with repaid ring -->
             <span class="rounded-full p-[3px] flex-none"
                   [style.background]="'conic-gradient(var(--ios-green) ' + p.repaidPercent + '%, var(--fill-2) 0)'"
@@ -246,7 +253,7 @@ const OVERDUE_DAYS = 30;
   `
 })
 export class LoansComponent implements OnInit, OnDestroy {
-  readonly filters: { id: Filter; label: string }[] = [
+  readonly filters: SegmentOption<Filter>[] = [
     { id: 'active', label: 'Active' },
     { id: 'owesMe', label: 'Owe me' },
     { id: 'iOwe', label: 'I owe' },

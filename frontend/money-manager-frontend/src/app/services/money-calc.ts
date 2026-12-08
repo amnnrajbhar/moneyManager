@@ -21,7 +21,7 @@ export interface RepaymentEntry {
  *      Lent Money     -> cash goes OUT now, comes back IN with each repayment.
  *    Repayments can be partial; what's left is the outstanding amount.
  *  - Cash balance = opening balance + every cash movement.
- *  - Net worth    = cash + portfolio + owed to you - you owe.
+ *  - Net worth    = cash + portfolio + owed to you - you owe - bank loans outstanding.
  */
 
 export type LoanDirection = 'borrowed' | 'lent';
@@ -45,6 +45,8 @@ export interface MoneySummary {
   openingBalance: number;
   cashBalance: number;
   portfolioValue: number;
+  /** Outstanding principal on EMI (bank) loans. */
+  bankLoans: number;
   netWorth: number;
 }
 
@@ -154,7 +156,8 @@ export function cashEvents(transactions: Transaction[]): CashEvent[] {
 export function summarize(
   transactions: Transaction[],
   openingBalance = 0,
-  portfolioValue = 0
+  portfolioValue = 0,
+  bankLoans = 0
 ): MoneySummary {
   let income = 0, expense = 0, owedToYou = 0, youOwe = 0;
 
@@ -178,7 +181,8 @@ export function summarize(
     openingBalance: round2(openingBalance),
     cashBalance,
     portfolioValue: round2(portfolioValue),
-    netWorth: round2(cashBalance + portfolioValue + owedToYou - youOwe)
+    bankLoans: round2(bankLoans),
+    netWorth: round2(cashBalance + portfolioValue + owedToYou - youOwe - bankLoans)
   };
 }
 

@@ -8,7 +8,7 @@ import { QuickAddSheetComponent } from './components/quick-add-sheet.component';
 import { QuickAddService } from './services/quick-add.service';
 
 /** Pages that show the tab bar and can open Quick Add. */
-const APP_PAGES = ['/dashboard', '/loans', '/portfolio', '/advanced-chart'];
+const APP_PAGES = ['/dashboard', '/loans', '/emi-loans', '/portfolio', '/advanced-chart'];
 
 @Component({
   selector: 'app-root',
