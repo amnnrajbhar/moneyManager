@@ -15,8 +15,8 @@ import { QuickAddService } from '../services/quick-add.service';
       <a class="tab" routerLink="/loans" routerLinkActive="active" ariaCurrentWhenActive="page">
         <i class="fas fa-handshake"></i><span>Loans</span>
       </a>
-      <button class="tab-add" type="button" (click)="quickAdd.open()" aria-label="Add transaction" title="Add (N)">
-        <i class="fas fa-plus"></i>
+      <button class="tab-add group" type="button" (click)="quickAdd.open()" aria-label="Add transaction" title="Add (N)">
+        <i class="fas fa-plus transition-transform duration-300 ease-spring group-hover:rotate-90 group-active:rotate-90"></i>
       </button>
       <a class="tab" routerLink="/portfolio" routerLinkActive="active" ariaCurrentWhenActive="page">
         <i class="fas fa-chart-pie"></i><span>Invest</span>

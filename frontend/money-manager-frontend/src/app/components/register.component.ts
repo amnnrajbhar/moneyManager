@@ -5,130 +5,78 @@ import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { ToastService } from '../services/toast.service';
 import { SeoService } from '../services/seo.service';
+import { AuthShellComponent } from './auth-shell.component';
 
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterModule, AuthShellComponent],
   template: `
-    <div class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div class="max-w-md w-full">
-        <!-- Logo and Header -->
-        <div class="text-center mb-8">
-          <div class="flex items-center justify-center space-x-3 mb-4">
-            <div class="w-12 h-12 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl flex items-center justify-center shadow-lg">
-              <i class="fas fa-indian-rupee-sign text-white text-lg"></i>
-            </div>
-          </div>
-          <h1 class="text-sm font-medium bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-2">
-            Money Manager
-          </h1>
-          <h2 class="text-xl font-semibold text-gray-800 mb-2">
-            Create Account
-          </h2>
-          <p class="text-gray-600">Start managing your finances today</p>
-        </div>
+    <app-auth-shell title="Create your account" subtitle="Free forever. Start tracking in under a minute.">
+      <form [formGroup]="registerForm" (ngSubmit)="onSubmit()" novalidate>
+        <label class="block mb-4">
+          <span class="block text-sm font-semibold text-slate-700 mb-1.5">Email</span>
+          <span class="relative block">
+            <i class="fas fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input formControlName="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com"
+                   class="ios-input !pl-11" [class.input-error]="invalid('email')" />
+          </span>
+          <span *ngIf="invalid('email')" class="block text-xs text-red-600 mt-1 animate-fade-up">Enter a valid email address</span>
+        </label>
 
-        <!-- Register Form -->
-        <div class="bg-white/70 backdrop-blur-sm border border-gray-200/50 rounded-2xl shadow-xl p-8">
-          <form [formGroup]="registerForm" (ngSubmit)="onSubmit()" class="space-y-6">
-            <!-- Email Field -->
-            <div>
-              <label for="email" class="block text-sm font-medium text-gray-700 mb-2">
-                Email Address
-              </label>
-              <div class="relative">
-                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207"></path>
-                  </svg>
-                </div>
-                <input
-                  id="email"
-                  formControlName="email"
-                  type="email"
-                  class="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 bg-gray-50 focus:bg-white"
-                  placeholder="Enter your email"
-                />
-              </div>
-              <div *ngIf="registerForm.get('email')?.invalid && registerForm.get('email')?.touched" class="mt-1 text-sm text-red-600">
-                Please enter a valid email address
-              </div>
-            </div>
-
-            <!-- Password Field -->
-            <div>
-              <label for="password" class="block text-sm font-medium text-gray-700 mb-2">
-                Password
-              </label>
-              <div class="relative">
-                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
-                  </svg>
-                </div>
-                <input
-                  id="password"
-                  formControlName="password"
-                  type="password"
-                  class="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 bg-gray-50 focus:bg-white"
-                  placeholder="Create a password (min 6 characters)"
-                />
-              </div>
-              <div *ngIf="registerForm.get('password')?.invalid && registerForm.get('password')?.touched" class="mt-1 text-sm text-red-600">
-                Password must be at least 6 characters
-              </div>
-            </div>
-
-            <!-- Error Message -->
-            <div *ngIf="error" class="bg-red-50 border border-red-200 rounded-xl p-3">
-              <div class="flex items-center">
-                <svg class="h-5 w-5 text-red-400 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                </svg>
-                <span class="text-sm text-red-700">{{ error }}</span>
-              </div>
-            </div>
-
-            <!-- Submit Button -->
-            <button
-              type="submit"
-              [disabled]="registerForm.invalid || loading"
-              class="w-full flex justify-center items-center py-3 px-4 border border-transparent rounded-xl text-sm font-medium text-white bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg hover:shadow-xl"
-            >
-              <svg *ngIf="loading" class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-              {{ loading ? 'Creating Account...' : 'Create Account' }}
+        <label class="block mb-2">
+          <span class="block text-sm font-semibold text-slate-700 mb-1.5">Password</span>
+          <span class="relative block">
+            <i class="fas fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input formControlName="password" [type]="showPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="At least 6 characters"
+                   class="ios-input !pl-11 !pr-12" [class.input-error]="invalid('password')" />
+            <button type="button" (click)="showPassword = !showPassword" [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"
+                    class="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 grid place-items-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-500/10 transition">
+              <i class="fas" [ngClass]="showPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
             </button>
+          </span>
+        </label>
 
-            <!-- Login Link -->
-            <div class="text-center pt-4">
-              <p class="text-sm text-gray-600">
-                Already have an account?
-                <a routerLink="/login" class="font-medium text-blue-600 hover:text-blue-500 transition-colors duration-200">
-                  Sign In
-                </a>
-              </p>
-            </div>
-          </form>
+        <!-- Strength meter -->
+        <div class="mb-5" aria-live="polite">
+          <div class="grid grid-cols-4 gap-1.5 mb-1">
+            <span *ngFor="let i of [0,1,2,3]" class="h-1.5 rounded-full transition-all duration-500 ease-spring"
+                  [ngClass]="i < strength.score ? strength.bar : 'bg-slate-500/15'"></span>
+          </div>
+          <p class="text-xs" [ngClass]="strength.text">{{ strength.label }}</p>
         </div>
 
-        <!-- Footer -->
-        <div class="text-center mt-8">
-          <p class="text-xs text-gray-500">
-            By creating an account, you agree to our Terms of Service
-          </p>
+        <div *ngIf="error" class="mb-4 flex items-center gap-2 rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-700 animate-shake" role="alert">
+          <i class="fas fa-circle-exclamation"></i>{{ error }}
         </div>
-      </div>
-    </div>
+
+        <button type="submit" [disabled]="registerForm.invalid || loading"
+                class="relative w-full h-[52px] overflow-hidden rounded-2xl text-white font-semibold text-[16px]
+                       bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/30
+                       active:scale-[0.98] transition-all duration-300 disabled:opacity-50 disabled:shadow-none">
+          <span *ngIf="!registerForm.invalid && !loading" class="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-white/25 blur-md animate-shine"></span>
+          <span class="relative inline-flex items-center gap-2">
+            <i *ngIf="loading" class="fas fa-circle-notch animate-spin"></i>
+            {{ loading ? 'Creating account…' : 'Create account' }}
+          </span>
+        </button>
+
+        <ul class="mt-5 space-y-1.5 text-xs text-slate-500">
+          <li><i class="fas fa-check text-emerald-500 mr-2"></i>Track spending, income and loans</li>
+          <li><i class="fas fa-check text-emerald-500 mr-2"></i>EMI calculator with prepayment savings</li>
+          <li><i class="fas fa-check text-emerald-500 mr-2"></i>Your data stays private to your account</li>
+        </ul>
+      </form>
+
+      <p footer>Already have an account? <a routerLink="/login" class="font-semibold text-blue-600 hover:text-blue-700">Sign in</a></p>
+    </app-auth-shell>
   `
 })
 export class RegisterComponent implements OnInit {
   registerForm: FormGroup;
   loading = false;
   error = '';
+  showPassword = false;
 
   constructor(
     private fb: FormBuilder,
@@ -151,24 +99,49 @@ export class RegisterComponent implements OnInit {
     });
   }
 
+  invalid(name: string): boolean {
+    const c = this.registerForm.get(name);
+    return !!c && c.invalid && c.touched;
+  }
+
+  /** Simple, honest strength hint (length + variety). */
+  get strength(): { score: number; label: string; bar: string; text: string } {
+    const p: string = this.registerForm.get('password')?.value || '';
+    if (!p) return { score: 0, label: 'Use 6+ characters', bar: '', text: 'text-slate-500' };
+    let score = p.length >= 6 ? 1 : 0;
+    if (p.length >= 10) score++;
+    if (/[A-Z]/.test(p) && /[a-z]/.test(p)) score++;
+    if (/\d/.test(p) && /[^A-Za-z0-9]/.test(p)) score++;
+    const levels = [
+      { label: 'Too short', bar: 'bg-red-500', text: 'text-red-600' },
+      { label: 'Weak', bar: 'bg-orange-400', text: 'text-orange-600' },
+      { label: 'Okay', bar: 'bg-yellow-400', text: 'text-yellow-700' },
+      { label: 'Good', bar: 'bg-emerald-400', text: 'text-emerald-600' },
+      { label: 'Strong', bar: 'bg-emerald-500', text: 'text-emerald-700' }
+    ];
+    const level = levels[Math.min(score, 4)];
+    return { score: Math.max(score, 1), ...level };
+  }
+
   onSubmit(): void {
-    if (this.registerForm.valid) {
-      this.loading = true;
-      this.error = '';
-      
-      const { email, password } = this.registerForm.value;
-      
-      this.authService.register(email, password).subscribe({
-        next: () => {
-          this.toastService.show('Account created successfully!');
-          this.router.navigate(['/salary-setup']);
-        },
-        error: (err) => {
-          this.error = err.error?.message || 'Registration failed';
-          this.toastService.show('Registration failed');
-          this.loading = false;
-        }
-      });
+    if (this.registerForm.invalid) {
+      this.registerForm.markAllAsTouched();
+      return;
     }
+    this.loading = true;
+    this.error = '';
+
+    const { email, password } = this.registerForm.value;
+
+    this.authService.register(email, password).subscribe({
+      next: () => {
+        this.toastService.show('Account created 🎉');
+        this.router.navigate(['/dashboard']);
+      },
+      error: (err) => {
+        this.error = err.error?.message || 'Registration failed';
+        this.loading = false;
+      }
+    });
   }
 }

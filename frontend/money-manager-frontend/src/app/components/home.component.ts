@@ -2,145 +2,177 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { SeoService } from '../services/seo.service';
+import { AuthService } from '../services/auth.service';
 
 @Component({
   selector: 'app-home',
   standalone: true,
   imports: [CommonModule, RouterModule],
   template: `
-    <div class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50">
-      <!-- Hero Section -->
-      <header class="bg-white/80 backdrop-blur-md shadow-sm border-b border-gray-200/50 sticky top-0 z-50">
-        <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-4">
-          <div class="flex justify-between items-center">
-            <div class="flex items-center space-x-2 sm:space-x-3">
-              <div class="w-8 h-8 sm:w-10 sm:h-10 bg-gradient-to-r from-blue-600 to-purple-600 rounded-lg sm:rounded-xl flex items-center justify-center">
-                <i class="fas fa-indian-rupee-sign text-white text-sm sm:text-base"></i>
-              </div>
-              <span class="text-base sm:text-xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">Money Manager</span>
-            </div>
-            <div class="flex space-x-2 sm:space-x-4">
-              <a routerLink="/login" class="px-3 py-1.5 sm:px-4 sm:py-2 text-sm sm:text-base text-blue-600 hover:text-blue-700 font-medium">Login</a>
-              <a routerLink="/register" class="px-3 py-1.5 sm:px-6 sm:py-2 text-sm sm:text-base bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:shadow-lg transition-all">Get Started</a>
-            </div>
+    <div class="min-h-screen">
+      <!-- Floating glass nav -->
+      <header class="sticky top-3 z-50 px-3">
+        <nav class="max-w-6xl mx-auto flex items-center justify-between rounded-full px-3 py-2 sm:px-4
+                    bg-white/70 backdrop-blur-2xl border border-white/80 shadow-[0_8px_30px_rgba(30,41,99,0.1)] animate-fade-up">
+          <a routerLink="/" class="flex items-center gap-2">
+            <span class="h-9 w-9 grid place-items-center rounded-xl bg-gradient-to-br from-blue-500 to-violet-600 text-white shadow-md">
+              <i class="fas fa-indian-rupee-sign text-sm"></i>
+            </span>
+            <span class="font-bold tracking-tight text-slate-900">Money Manager</span>
+          </a>
+          <div class="flex items-center gap-1.5">
+            <ng-container *ngIf="!signedIn">
+              <a routerLink="/login" class="px-4 py-2 text-sm font-semibold text-slate-700 rounded-full hover:bg-slate-500/10 transition">Login</a>
+              <a routerLink="/register" class="px-4 py-2 text-sm font-semibold text-white rounded-full bg-gradient-to-r from-blue-500 to-violet-600 shadow-md shadow-indigo-500/30 active:scale-95 transition">Get Started</a>
+            </ng-container>
+            <a *ngIf="signedIn" routerLink="/dashboard" class="px-4 py-2 text-sm font-semibold text-white rounded-full bg-gradient-to-r from-blue-500 to-violet-600 shadow-md active:scale-95 transition">Open app <i class="fas fa-arrow-right text-xs ml-1"></i></a>
           </div>
         </nav>
       </header>
 
-      <!-- Main Content -->
-      <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-16">
-        <!-- Hero Section -->
-        <section class="text-center mb-12 sm:mb-16 lg:mb-20">
-          <h1 class="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-gray-900 mb-4 sm:mb-6 px-2">Money Manager - Track Expenses & Manage Personal Finance</h1>
-          <h2 class="text-lg sm:text-xl md:text-2xl text-gray-700 mb-4 sm:mb-6 lg:mb-8 px-2">Your Complete Budget Tracker and Expense Management Solution</h2>
-          <p class="text-sm sm:text-base lg:text-lg text-gray-600 max-w-3xl mx-auto mb-6 sm:mb-8 lg:mb-10 px-4">
-            Take control of your finances with our powerful money manager app. Track expenses, manage income, 
-            build your investment portfolio, and monitor borrowings all in one place.
-          </p>
-          <div class="flex flex-col sm:flex-row justify-center gap-3 sm:gap-4 px-4">
-            <a routerLink="/register" class="px-6 py-3 sm:px-8 sm:py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white text-base sm:text-lg font-semibold rounded-xl hover:shadow-2xl transition-all">
-              Start Managing Money Free
-            </a>
-            <a routerLink="/login" class="px-6 py-3 sm:px-8 sm:py-4 border-2 border-blue-600 text-blue-600 text-base sm:text-lg font-semibold rounded-xl hover:bg-blue-50 transition-all">
-              Sign In
-            </a>
-          </div>
-        </section>
-
-        <!-- Features Section -->
-        <section class="mb-12 sm:mb-16 lg:mb-20">
-          <h2 class="text-2xl sm:text-3xl font-bold text-center text-gray-900 mb-8 sm:mb-12 px-4">Complete Personal Finance Manager</h2>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 lg:gap-8">
-            <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-lg border border-gray-200">
-              <div class="w-12 h-12 sm:w-16 sm:h-16 bg-green-100 rounded-xl flex items-center justify-center mb-3 sm:mb-4">
-                <i class="fas fa-chart-line text-green-600 text-xl sm:text-2xl"></i>
-              </div>
-              <h3 class="text-lg sm:text-xl font-bold text-gray-900 mb-2 sm:mb-3">Track Expenses</h3>
-              <p class="text-sm sm:text-base text-gray-600">Monitor every expense with our intuitive expense tracker. Categorize spending and identify where your money goes.</p>
-            </div>
-            <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-lg border border-gray-200">
-              <div class="w-12 h-12 sm:w-16 sm:h-16 bg-blue-100 rounded-xl flex items-center justify-center mb-3 sm:mb-4">
-                <i class="fas fa-wallet text-blue-600 text-xl sm:text-2xl"></i>
-              </div>
-              <h3 class="text-lg sm:text-xl font-bold text-gray-900 mb-2 sm:mb-3">Manage Money</h3>
-              <p class="text-sm sm:text-base text-gray-600">Complete budget tracker to manage income, expenses, and savings. Make smarter financial decisions.</p>
-            </div>
-            <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-lg border border-gray-200 sm:col-span-2 lg:col-span-1">
-              <div class="w-12 h-12 sm:w-16 sm:h-16 bg-purple-100 rounded-xl flex items-center justify-center mb-3 sm:mb-4">
-                <i class="fas fa-chart-pie text-purple-600 text-xl sm:text-2xl"></i>
-              </div>
-              <h3 class="text-lg sm:text-xl font-bold text-gray-900 mb-2 sm:mb-3">Investment Portfolio</h3>
-              <p class="text-sm sm:text-base text-gray-600">Track your investment portfolio with real-time profit/loss calculations and visual analytics.</p>
+      <main class="max-w-6xl mx-auto px-4 sm:px-6">
+        <!-- Hero -->
+        <section class="grid lg:grid-cols-[1.1fr_1fr] gap-10 items-center pt-14 sm:pt-20 pb-16">
+          <div class="text-center lg:text-left">
+            <span class="inline-flex items-center gap-2 rounded-full bg-white/70 backdrop-blur px-3 py-1 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200 mb-5 animate-fade-up">
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Free · No ads · Made for India
+            </span>
+            <h1 class="text-[34px] sm:text-5xl lg:text-[56px] font-bold tracking-tight leading-[1.08] text-slate-900 mb-5 animate-fade-up" style="animation-delay: 60ms">
+              Money Manager - Track Expenses &amp;
+              <span class="bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 bg-clip-text text-transparent">Manage Personal Finance</span>
+            </h1>
+            <h2 class="text-lg sm:text-xl text-slate-600 mb-4 animate-fade-up" style="animation-delay: 120ms">Your Complete Budget Tracker and Expense Management Solution</h2>
+            <p class="text-slate-500 max-w-xl mx-auto lg:mx-0 mb-8 animate-fade-up" style="animation-delay: 160ms">
+              Take control of your finances with our powerful money manager app. Track expenses, manage income,
+              build your investment portfolio, and monitor borrowings all in one place.
+            </p>
+            <div class="flex flex-col sm:flex-row gap-3 justify-center lg:justify-start animate-fade-up" style="animation-delay: 200ms">
+              <a [routerLink]="signedIn ? '/dashboard' : '/register'"
+                 class="group relative overflow-hidden px-7 py-4 rounded-2xl text-white font-semibold bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-600 shadow-xl shadow-indigo-500/30 active:scale-[0.98] transition">
+                <span class="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-white/25 blur-md animate-shine"></span>
+                <span class="relative">{{ signedIn ? 'Open your dashboard' : 'Start Managing Money Free' }} <i class="fas fa-arrow-right ml-1 text-sm transition-transform group-hover:translate-x-1"></i></span>
+              </a>
+              <a *ngIf="!signedIn" routerLink="/login" class="px-7 py-4 rounded-2xl font-semibold text-slate-800 bg-white/70 backdrop-blur border border-white shadow-sm hover:bg-white transition">Sign In</a>
             </div>
           </div>
-        </section>
 
-        <!-- Benefits Section -->
-        <section class="bg-white rounded-2xl sm:rounded-3xl p-6 sm:p-8 lg:p-12 shadow-xl mb-12 sm:mb-16 lg:mb-20">
-          <h2 class="text-2xl sm:text-3xl font-bold text-center text-gray-900 mb-8 sm:mb-12">Why Choose Our Money Manager App?</h2>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
-            <div class="flex items-start space-x-3 sm:space-x-4">
-              <i class="fas fa-check-circle text-green-500 text-xl sm:text-2xl mt-1 flex-shrink-0"></i>
-              <div>
-                <h3 class="text-base sm:text-lg font-semibold text-gray-900 mb-1 sm:mb-2">Smart Expense Tracking</h3>
-                <p class="text-sm sm:text-base text-gray-600">Automatically categorize and track expenses with our intelligent budget tracker system.</p>
-              </div>
-            </div>
-            <div class="flex items-start space-x-3 sm:space-x-4">
-              <i class="fas fa-check-circle text-green-500 text-xl sm:text-2xl mt-1 flex-shrink-0"></i>
-              <div>
-                <h3 class="text-base sm:text-lg font-semibold text-gray-900 mb-1 sm:mb-2">Real-Time Analytics</h3>
-                <p class="text-sm sm:text-base text-gray-600">Visualize your financial data with interactive charts and comprehensive reports.</p>
-              </div>
-            </div>
-            <div class="flex items-start space-x-3 sm:space-x-4">
-              <i class="fas fa-check-circle text-green-500 text-xl sm:text-2xl mt-1 flex-shrink-0"></i>
-              <div>
-                <h3 class="text-base sm:text-lg font-semibold text-gray-900 mb-1 sm:mb-2">Secure & Private</h3>
-                <p class="text-sm sm:text-base text-gray-600">Your financial data is encrypted and completely private. Manage money with confidence.</p>
-              </div>
-            </div>
-            <div class="flex items-start space-x-3 sm:space-x-4">
-              <i class="fas fa-check-circle text-green-500 text-xl sm:text-2xl mt-1 flex-shrink-0"></i>
-              <div>
-                <h3 class="text-base sm:text-lg font-semibold text-gray-900 mb-1 sm:mb-2">Multi-Device Access</h3>
-                <p class="text-sm sm:text-base text-gray-600">Access your personal finance manager from any device, anywhere, anytime.</p>
+          <!-- Phone mock -->
+          <div class="relative mx-auto w-[300px] h-[560px] animate-fade-up" style="animation-delay: 160ms" aria-hidden="true">
+            <div class="absolute -inset-10 rounded-full bg-gradient-to-br from-blue-400/30 via-violet-400/30 to-pink-400/20 blur-3xl"></div>
+            <!-- floating chips -->
+            <div class="absolute -right-10 top-44 z-10 rounded-2xl bg-white shadow-xl px-3 py-2 text-xs font-semibold animate-float">✨ "250 swiggy"</div>
+            <div class="absolute -left-12 bottom-24 z-10 rounded-2xl bg-slate-900 text-white shadow-xl px-3 py-2 text-xs animate-float" style="animation-delay: -3s">🏠 Prepay → save ₹14.6L</div>
+            <div class="relative h-full rounded-[48px] bg-slate-900 p-3 shadow-2xl shadow-indigo-900/30">
+              <div class="h-full rounded-[38px] overflow-hidden bg-[#eef1f8] p-4 relative">
+                <div class="mx-auto mb-4 h-6 w-24 rounded-full bg-slate-900"></div>
+                <p class="text-[10px] text-slate-500">Tuesday, 8 December</p>
+                <p class="text-xl font-bold mb-3">Good evening</p>
+                <div class="rounded-3xl p-4 text-white bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-500 shadow-lg mb-3">
+                  <p class="text-[10px] opacity-90">Cash balance</p>
+                  <p class="text-2xl font-bold">₹56,132</p>
+                  <div class="grid grid-cols-3 gap-1.5 mt-3 text-[9px]">
+                    <span class="rounded-xl bg-white/20 p-1.5">Invested<br><b class="text-[11px]">₹44.6K</b></span>
+                    <span class="rounded-xl bg-white/20 p-1.5">Owed<br><b class="text-[11px]">₹3.8K</b></span>
+                    <span class="rounded-xl bg-white/20 p-1.5">Owe<br><b class="text-[11px]">₹3K</b></span>
+                  </div>
+                </div>
+                <div class="rounded-2xl bg-white/80 divide-y divide-slate-200/70 text-xs">
+                  <div class="flex items-center gap-2 p-2.5"><span class="h-8 w-8 grid place-items-center rounded-lg bg-orange-100">🍔</span><span class="flex-1">Food</span><b>−₹249</b></div>
+                  <div class="flex items-center gap-2 p-2.5"><span class="h-8 w-8 grid place-items-center rounded-lg bg-sky-100">🚕</span><span class="flex-1">Uber</span><b>−₹180</b></div>
+                  <div class="flex items-center gap-2 p-2.5"><span class="h-8 w-8 grid place-items-center rounded-lg bg-green-100">💼</span><span class="flex-1">Salary</span><b class="text-green-700">+₹62,000</b></div>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- CTA Section -->
-        <section class="text-center bg-gradient-to-r from-blue-600 to-purple-600 rounded-2xl sm:rounded-3xl p-8 sm:p-12 lg:p-16 text-white">
-          <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold mb-4 sm:mb-6 px-2">Start Managing Your Personal Finance Today</h2>
-          <p class="text-base sm:text-lg lg:text-xl mb-6 sm:mb-8 opacity-90 px-4">Join thousands using our money manager app to track expenses and build wealth</p>
-          <a routerLink="/register" class="inline-block px-8 py-3 sm:px-10 sm:py-4 bg-white text-blue-600 text-base sm:text-lg font-bold rounded-xl hover:shadow-2xl transition-all">
-            Create Free Account
+        <!-- Features -->
+        <section class="pb-16">
+          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-center text-slate-900 mb-3">Complete Personal Finance Manager</h2>
+          <p class="text-center text-slate-500 mb-10">Everything you need, nothing you don't.</p>
+          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div *ngFor="let f of features; let i = index" class="group glass p-6 transition-all duration-500 ease-spring hover:-translate-y-1.5 hover:shadow-2xl animate-fade-up"
+                 [style.animationDelay.ms]="i * 70">
+              <span class="h-12 w-12 grid place-items-center rounded-2xl text-white text-lg mb-4 shadow-lg transition-transform duration-500 ease-spring group-hover:scale-110 group-hover:-rotate-6"
+                    [style.background]="f.color"><i class="fas" [ngClass]="f.icon"></i></span>
+              <h3 class="text-lg font-bold text-slate-900 mb-1.5">{{ f.title }}</h3>
+              <p class="text-sm text-slate-600">{{ f.text }}</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Benefits -->
+        <section class="glass p-6 sm:p-10 mb-16">
+          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-center text-slate-900 mb-8">Why Choose Our Money Manager App?</h2>
+          <div class="grid md:grid-cols-2 gap-6">
+            <div *ngFor="let b of benefits" class="flex items-start gap-3">
+              <span class="h-8 w-8 shrink-0 grid place-items-center rounded-full bg-emerald-500/15 text-emerald-600"><i class="fas fa-check text-sm"></i></span>
+              <div>
+                <h3 class="font-semibold text-slate-900 mb-0.5">{{ b.title }}</h3>
+                <p class="text-sm text-slate-600">{{ b.text }}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- CTA -->
+        <section class="relative overflow-hidden text-center rounded-[36px] p-10 sm:p-14 text-white mb-12
+                        bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 shadow-2xl shadow-indigo-500/30">
+          <div class="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10"></div>
+          <div class="absolute -left-10 -bottom-24 h-56 w-56 rounded-full bg-white/10"></div>
+          <h2 class="relative text-3xl sm:text-4xl font-bold tracking-tight mb-3">Start Managing Your Personal Finance Today</h2>
+          <p class="relative text-white/85 mb-7">Join thousands using our money manager app to track expenses and build wealth</p>
+          <a [routerLink]="signedIn ? '/dashboard' : '/register'"
+             class="relative inline-flex items-center gap-2 px-8 py-4 rounded-2xl bg-white text-indigo-700 font-bold shadow-xl hover:scale-[1.03] active:scale-[0.98] transition">
+            {{ signedIn ? 'Open dashboard' : 'Create Free Account' }} <i class="fas fa-arrow-right text-sm"></i>
           </a>
         </section>
       </main>
 
-      <!-- Footer -->
-      <footer class="bg-white border-t border-gray-200 mt-12 sm:mt-16 lg:mt-20">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 text-center">
-          <p class="text-sm sm:text-base text-gray-600">© 2024 Money Manager - Best Expense Tracker & Budget Tracker App</p>
-          <p class="text-xs sm:text-sm text-gray-500 mt-2">Track expenses • Manage money • Build wealth</p>
-        </div>
+      <footer class="text-center pb-10 px-4">
+        <p class="text-sm text-slate-600">© 2026 Money Manager - Best Expense Tracker &amp; Budget Tracker App</p>
+        <p class="text-xs text-slate-400 mt-1">Track expenses • Manage money • Build wealth</p>
       </footer>
     </div>
   `
 })
 export class HomeComponent implements OnInit {
+  signedIn = false;
+
+  readonly features = [
+    { icon: 'fa-chart-line', color: 'linear-gradient(135deg,#34c759,#00b3a6)', title: 'Track Expenses',
+      text: 'Monitor every expense with our intuitive expense tracker. Categorize spending and identify where your money goes.' },
+    { icon: 'fa-wallet', color: 'linear-gradient(135deg,#0a84ff,#5e5ce6)', title: 'Manage Money',
+      text: 'Complete budget tracker to manage income, expenses, and savings. Make smarter financial decisions.' },
+    { icon: 'fa-chart-pie', color: 'linear-gradient(135deg,#bf5af2,#5e5ce6)', title: 'Investment Portfolio',
+      text: 'Track your investment portfolio with real-time profit/loss calculations and visual analytics.' },
+    { icon: 'fa-building-columns', color: 'linear-gradient(135deg,#1e293b,#5e5ce6)', title: 'EMI Loan Planner',
+      text: 'Home, car or personal loan: see your EMI, interest and end date — and exactly how much a prepayment saves.' },
+    { icon: 'fa-handshake', color: 'linear-gradient(135deg,#ff9f0a,#ff375f)', title: 'Lend & Borrow',
+      text: 'Keep track of money with friends and family, record part-payments and send gentle WhatsApp reminders.' },
+    { icon: 'fa-wand-magic-sparkles', color: 'linear-gradient(135deg,#ff2d55,#bf5af2)', title: 'Type It, Done',
+      text: 'Add entries in seconds: type "250 swiggy" or "lent 500 to Ravi" and the app fills in the rest.' }
+  ];
+
+  readonly benefits = [
+    { title: 'Smart Expense Tracking', text: 'Automatically categorize and track expenses with our intelligent budget tracker system.' },
+    { title: 'Real-Time Analytics', text: 'Visualize your financial data with interactive charts and comprehensive reports.' },
+    { title: 'Secure & Private', text: 'Your financial data is private to your account. Manage money with confidence.' },
+    { title: 'Multi-Device Access', text: 'Access your personal finance manager from any device, anywhere, anytime.' }
+  ];
+
   constructor(
     private router: Router,
-    private seoService: SeoService
+    private seoService: SeoService,
+    private authService: AuthService
   ) {}
 
   ngOnInit(): void {
+    this.signedIn = this.authService.isAuthenticated();
     this.seoService.updateMetaTags({
       title: 'Money Manager - Track Expenses & Manage Personal Finance',
       description: 'Free money manager app to track expenses, manage income, build investment portfolio, and control your personal finances. Budget tracker with real-time analytics.',
-      keywords: 'money manager app, expense tracker, budget tracker, personal finance manager, track expenses, manage money, income tracker, financial management',
+      keywords: 'money manager app, expense tracker, budget tracker, personal finance manager, track expenses, manage money, income tracker, financial management, emi calculator, loan prepayment',
       url: 'https://moneymanager-jade.vercel.app/'
     });
   }

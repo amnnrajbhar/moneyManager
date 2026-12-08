@@ -7,164 +7,94 @@ import { TransactionService } from '../services/transaction.service';
 import { ToastService } from '../services/toast.service';
 
 import { localDay, todayLocalISO } from '../services/money-calc';
+import { SegmentedComponent, SegmentOption } from './segmented.component';
 
 @Component({
   selector: 'app-pdf-export-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, SegmentedComponent],
   template: `
-    <div class="p-6">
-      <div class="flex items-center justify-between mb-6">
-        <h2 class="text-xl font-semibold text-gray-900">Export PDF Report</h2>
-        <button (click)="close()" class="text-gray-400 hover:text-gray-600">
-          <i class="fas fa-times"></i>
+    <div class="p-5 sm:p-6">
+      <div class="flex items-center justify-between mb-5">
+        <div class="flex items-center gap-3">
+          <span class="h-11 w-11 grid place-items-center rounded-2xl text-white bg-gradient-to-br from-orange-400 to-rose-500 shadow-lg shadow-orange-500/30">
+            <i class="fas fa-file-pdf"></i>
+          </span>
+          <div>
+            <h2 class="text-xl font-bold tracking-tight text-slate-900">PDF report</h2>
+            <p class="text-sm text-slate-500">Download a statement of your entries</p>
+          </div>
+        </div>
+        <button (click)="close()" aria-label="Close"
+                class="h-9 w-9 grid place-items-center rounded-full bg-slate-500/10 text-slate-600 hover:bg-slate-500/20 active:scale-90 transition">
+          <i class="fas fa-xmark"></i>
         </button>
       </div>
 
-      <div class="space-y-4">
-        <!-- Filter Type Selection -->
-        <div>
-          <label class="block text-sm font-semibold text-gray-700 mb-2">Select Filter</label>
-          <div class="grid grid-cols-2 gap-3">
-            <label class="relative cursor-pointer">
-              <input
-                type="radio"
-                [(ngModel)]="filterType"
-                value="month"
-                (change)="onFilterTypeChange()"
-                class="sr-only"
-              />
-              <div class="p-3 border-2 rounded-lg transition-all"
-                   [class]="filterType === 'month' ? 'border-orange-500 bg-orange-50' : 'border-gray-200 hover:border-orange-300'">
-                <div class="flex items-center space-x-2">
-                  <i class="fas fa-calendar-alt text-orange-600"></i>
-                  <span class="font-medium text-sm">By Month</span>
-                </div>
-              </div>
-            </label>
-            <label class="relative cursor-pointer">
-              <input
-                type="radio"
-                [(ngModel)]="filterType"
-                value="range"
-                (change)="onFilterTypeChange()"
-                class="sr-only"
-              />
-              <div class="p-3 border-2 rounded-lg transition-all"
-                   [class]="filterType === 'range' ? 'border-orange-500 bg-orange-50' : 'border-gray-200 hover:border-orange-300'">
-                <div class="flex items-center space-x-2">
-                  <i class="fas fa-calendar-week text-orange-600"></i>
-                  <span class="font-medium text-sm">Date Range</span>
-                </div>
-              </div>
-            </label>
-          </div>
-        </div>
+      <app-segmented class="block mb-4" label="Report period" [options]="filterOptions" [value]="filterType"
+                     (valueChange)="filterType = $event; onFilterTypeChange()"></app-segmented>
 
-        <!-- Month Selection -->
-        <div *ngIf="filterType === 'month'">
-          <label class="block text-sm font-semibold text-gray-700 mb-2">Select Month</label>
-          <input
-            type="month"
-            [(ngModel)]="selectedMonth"
-            (change)="onDateChange()"
-            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-          />
-        </div>
+      <div *ngIf="filterType === 'month'" class="animate-fade-up">
+        <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="pdf-month">Month</label>
+        <input id="pdf-month" type="month" [(ngModel)]="selectedMonth" (change)="onDateChange()" class="ios-input" />
+      </div>
 
-        <!-- Date Range Selection -->
-        <div *ngIf="filterType === 'range'" class="space-y-3">
-          <!-- Quick Range Buttons -->
-          <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-2">Quick Select</label>
-            <div class="grid grid-cols-4 gap-2">
-              <button
-                (click)="setQuickRange('3months')"
-                [class]="rangePreset === '3months' ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
-                class="px-3 py-2 text-xs font-medium rounded-lg transition-all"
-              >
-                3 Months
-              </button>
-              <button
-                (click)="setQuickRange('6months')"
-                [class]="rangePreset === '6months' ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
-                class="px-3 py-2 text-xs font-medium rounded-lg transition-all"
-              >
-                6 Months
-              </button>
-              <button
-                (click)="setQuickRange('year')"
-                [class]="rangePreset === 'year' ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
-                class="px-3 py-2 text-xs font-medium rounded-lg transition-all"
-              >
-                This Year
-              </button>
-              <button
-                (click)="setQuickRange('custom')"
-                [class]="rangePreset === 'custom' ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
-                class="px-3 py-2 text-xs font-medium rounded-lg transition-all"
-              >
-                Custom
-              </button>
-            </div>
-          </div>
-
-          <!-- Date Inputs -->
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-sm font-semibold text-gray-700 mb-2">Start Date</label>
-              <input
-                type="date"
-                [(ngModel)]="startDate"
-                (change)="onDateChange()"
-                [disabled]="rangePreset !== 'custom'"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
-              />
-            </div>
-            <div>
-              <label class="block text-sm font-semibold text-gray-700 mb-2">End Date</label>
-              <input
-                type="date"
-                [(ngModel)]="endDate"
-                (change)="onDateChange()"
-                [disabled]="rangePreset !== 'custom'"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
-              />
-            </div>
-          </div>
-        </div>
-
-        <!-- Transaction Count Info -->
-        <div *ngIf="transactionCount !== null" class="bg-blue-50 border border-blue-200 rounded-lg p-3">
-          <p class="text-sm text-blue-800">
-            <i class="fas fa-info-circle mr-2"></i>
-            {{ transactionCount }} transaction(s) will be exported
-          </p>
-        </div>
-
-        <!-- Action Buttons -->
-        <div class="flex space-x-3 pt-4">
-          <button
-            (click)="generatePDF()"
-            [disabled]="!canGenerate() || loading"
-            class="flex-1 flex items-center justify-center px-4 py-3 bg-gradient-to-r from-orange-500 to-orange-600 text-white font-semibold rounded-lg hover:from-orange-600 hover:to-orange-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-          >
-            <i class="fas fa-file-pdf mr-2"></i>
-            {{ loading ? 'Generating...' : 'Download PDF' }}
-          </button>
-          <button
-            (click)="close()"
-            class="px-4 py-3 bg-gray-200 text-gray-700 font-semibold rounded-lg hover:bg-gray-300 transition-all"
-          >
-            Cancel
+      <div *ngIf="filterType === 'range'" class="space-y-3 animate-fade-up">
+        <div class="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+          <button *ngFor="let p of presets" type="button" (click)="setQuickRange(p.id)"
+                  class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition active:scale-95"
+                  [ngClass]="rangePreset === p.id ? 'bg-gradient-to-r from-orange-400 to-rose-500 text-white shadow' : 'bg-white/80 text-slate-600'">
+            {{ p.label }}
           </button>
         </div>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="block">
+            <span class="block text-sm font-semibold text-slate-700 mb-1.5">From</span>
+            <input type="date" [(ngModel)]="startDate" (change)="onDateChange()" [disabled]="rangePreset !== 'custom'"
+                   class="ios-input disabled:opacity-60" />
+          </label>
+          <label class="block">
+            <span class="block text-sm font-semibold text-slate-700 mb-1.5">To</span>
+            <input type="date" [(ngModel)]="endDate" (change)="onDateChange()" [disabled]="rangePreset !== 'custom'"
+                   class="ios-input disabled:opacity-60" />
+          </label>
+        </div>
+      </div>
+
+      <div *ngIf="transactionCount !== null" class="mt-4 flex items-center gap-3 rounded-2xl px-4 py-3 animate-fade-up"
+           [ngClass]="transactionCount > 0 ? 'bg-blue-500/10 text-blue-800' : 'bg-slate-500/10 text-slate-600'">
+        <span class="text-2xl font-bold tabular-nums">{{ transactionCount }}</span>
+        <span class="text-sm">{{ transactionCount === 1 ? 'entry' : 'entries' }} will be in the report</span>
+      </div>
+
+      <div class="flex gap-2 mt-5">
+        <button (click)="close()" class="px-5 h-[52px] rounded-2xl font-semibold bg-slate-500/10 text-slate-700 hover:bg-slate-500/20 transition">Cancel</button>
+        <button (click)="generatePDF()" [disabled]="!canGenerate() || loading"
+                class="relative flex-1 h-[52px] overflow-hidden rounded-2xl text-white font-semibold
+                       bg-gradient-to-r from-orange-400 to-rose-500 shadow-lg shadow-orange-500/30
+                       active:scale-[0.98] transition disabled:opacity-50 disabled:shadow-none">
+          <span *ngIf="canGenerate() && !loading" class="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-white/25 blur-md animate-shine"></span>
+          <span class="relative inline-flex items-center gap-2">
+            <i class="fas" [ngClass]="loading ? 'fa-circle-notch animate-spin' : 'fa-download'"></i>
+            {{ loading ? 'Generating…' : 'Download PDF' }}
+          </span>
+        </button>
       </div>
     </div>
   `
 })
 export class PdfExportModalComponent {
   filterType: 'month' | 'range' = 'month';
+  readonly filterOptions: SegmentOption<'month' | 'range'>[] = [
+    { id: 'month', label: 'By month' },
+    { id: 'range', label: 'Date range' }
+  ];
+  readonly presets: { id: '3months' | '6months' | 'year' | 'custom'; label: string }[] = [
+    { id: '3months', label: 'Last 3 months' },
+    { id: '6months', label: 'Last 6 months' },
+    { id: 'year', label: 'This year' },
+    { id: 'custom', label: 'Custom' }
+  ];
   selectedMonth: string = todayLocalISO().substring(0, 7);
   startDate: string = '';
   endDate: string = '';

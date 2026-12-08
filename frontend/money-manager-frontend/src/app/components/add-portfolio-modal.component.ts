@@ -11,14 +11,14 @@ import { todayLocalISO } from '../services/money-calc';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule],
   template: `
-    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full mx-4">
-      <div class="bg-white rounded-t-2xl border-b border-gray-200 px-6 py-4">
+    <div class="w-full">
+      <div class="px-5 pt-5 pb-2 sm:px-6">
         <div class="flex items-center justify-between">
-          <h2 class="text-xl font-bold text-gray-900">{{ isEdit ? 'Edit Investment' : 'Add Investment' }}</h2>
+          <h2 class="text-xl font-bold tracking-tight text-slate-900"><span class="mr-1">📈</span>{{ isEdit ? 'Edit Investment' : 'Add Investment' }}</h2>
           <button
             type="button"
             (click)="onCancel()"
-            class="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+            class="h-9 w-9 grid place-items-center rounded-full bg-slate-500/10 text-slate-600 hover:bg-slate-500/20 active:scale-90 transition" aria-label="Close"
           >
             <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
@@ -27,23 +27,23 @@ import { todayLocalISO } from '../services/money-calc';
         </div>
       </div>
       
-      <div class="p-6">
+      <div class="px-5 pb-5 pt-3 sm:px-6">
         <form [formGroup]="portfolioForm" (ngSubmit)="onSubmit()" class="space-y-4">
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">Investment Name</label>
+            <label class="block text-sm font-semibold text-slate-700 mb-1.5">Investment Name</label>
             <input
               formControlName="name"
               type="text"
-              class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+              class="ios-input"
               placeholder="e.g., RELIANCE, SBI Bluechip Fund"
             />
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">Type</label>
+            <label class="block text-sm font-semibold text-slate-700 mb-1.5">Type</label>
             <select
               formControlName="type"
-              class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white"
+              class="ios-input"
             >
               <option value="stocks">📈 Stocks</option>
               <option value="mutual_funds">🐷 Mutual Funds</option>
@@ -55,61 +55,61 @@ import { todayLocalISO } from '../services/money-calc';
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">Quantity</label>
+              <label class="block text-sm font-semibold text-slate-700 mb-1.5">Quantity</label>
               <input
                 formControlName="quantity"
                 type="number"
-                class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                class="ios-input"
                 placeholder="Units"
               />
             </div>
 
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">Purchase Date</label>
+              <label class="block text-sm font-semibold text-slate-700 mb-1.5">Purchase Date</label>
               <input
                 formControlName="date"
                 type="date"
-                class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                class="ios-input"
               />
             </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">Buy Price (₹)</label>
+              <label class="block text-sm font-semibold text-slate-700 mb-1.5">Buy Price (₹)</label>
               <input
                 formControlName="buyPrice"
                 type="number"
                 step="0.01"
-                class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                class="ios-input"
                 placeholder="0.00"
               />
             </div>
 
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">Current Price (₹)</label>
+              <label class="block text-sm font-semibold text-slate-700 mb-1.5">Current Price (₹)</label>
               <input
                 formControlName="currentPrice"
                 type="number"
                 step="0.01"
-                class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                class="ios-input"
                 placeholder="0.00"
               />
             </div>
           </div>
 
-          <div class="flex flex-col sm:flex-row gap-3 pt-6">
+          <div class="flex gap-2 pt-4">
             <button
               type="button"
               (click)="onCancel()"
-              class="flex-1 px-6 py-3 text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 transition-colors font-medium"
+              class="flex-1 h-[52px] rounded-2xl font-semibold bg-slate-500/10 text-slate-700 hover:bg-slate-500/20 transition"
             >
               Cancel
             </button>
             <button
               type="submit"
               [disabled]="portfolioForm.invalid"
-              class="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all font-medium"
+              class="flex-1 h-[52px] rounded-2xl font-semibold text-white bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/30 active:scale-[0.98] transition disabled:opacity-50 disabled:shadow-none"
             >
               {{ isEdit ? 'Save Changes' : 'Add Investment' }}
             </button>

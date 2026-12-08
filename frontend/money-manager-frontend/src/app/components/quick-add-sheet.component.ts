@@ -9,131 +9,222 @@ import {
   CategoryDef, EntryKind, categoriesFor, parseQuickEntry, avatarColor, initials
 } from '../services/categories';
 import { todayLocalISO, localDay, round2, repaidAmount } from '../services/money-calc';
+import { SegmentedComponent, SegmentOption } from './segmented.component';
 
 const RECENT_KEY = 'mm.recentCategories';
+const MAX_INTEGER_DIGITS = 9;
+
+interface KindStyle { solid: string; gradient: string; shadow: string; hint: string; }
+
+const KIND_STYLES: Record<EntryKind, KindStyle> = {
+  expense: { solid: '#ff3b30', gradient: 'linear-gradient(135deg,#ff6b6b 0%,#ff2d55 100%)', shadow: 'rgba(255,45,85,.35)', hint: 'Money out' },
+  income: { solid: '#1f9d4a', gradient: 'linear-gradient(135deg,#34c759 0%,#00b3a6 100%)', shadow: 'rgba(52,199,89,.35)', hint: 'Money in' },
+  lent: { solid: '#f08000', gradient: 'linear-gradient(135deg,#ffb340 0%,#ff7a00 100%)', shadow: 'rgba(255,149,0,.35)', hint: "You'll get it back" },
+  borrowed: { solid: '#007aff', gradient: 'linear-gradient(135deg,#40a9ff 0%,#5856d6 100%)', shadow: 'rgba(0,122,255,.35)', hint: "You'll pay it back" }
+};
 
 /**
  * One sheet for adding and editing everything: expenses, income and loans.
- * Opened via QuickAddService (tab bar "+" button, list rows, Loans page).
+ * Custom keypad (no phone keyboard), animated amount, smart text entry.
  */
 @Component({
   selector: 'app-quick-add-sheet',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, SegmentedComponent],
   template: `
-    <div *ngIf="open" class="sheet-backdrop" (click)="close()" role="presentation">
-      <form class="sheet" (click)="$event.stopPropagation()" (ngSubmit)="save(false)"
-            role="dialog" aria-modal="true" [attr.aria-label]="editing ? 'Edit transaction' : 'Add transaction'">
-        <div class="grabber"></div>
+    <div *ngIf="open" class="fixed inset-0 z-[100] flex items-end sm:items-center justify-center" role="presentation">
+      <!-- Backdrop -->
+      <div class="absolute inset-0 bg-slate-950/30 backdrop-blur-[6px] transition-opacity duration-300"
+           [class.opacity-0]="closing" [class.animate-fade-in]="!closing" (click)="close()"></div>
 
-        <!-- Header -->
-        <div class="flex items-center justify-between mb-3">
-          <button type="button" class="btn-plain btn" (click)="close()">Cancel</button>
-          <h2 class="text-[17px] font-semibold">{{ sheetTitle }}</h2>
-          <button type="submit" class="btn-plain btn font-semibold" [disabled]="!canSave || saving">
-            {{ saving ? 'Saving…' : (editing ? 'Save' : 'Add') }}
+      <!-- Sheet -->
+      <form class="relative w-full sm:max-w-[440px] max-h-[96dvh] overflow-y-auto overscroll-contain
+                   rounded-t-[32px] sm:rounded-[32px] bg-white/80 backdrop-blur-2xl backdrop-saturate-200
+                   border border-white/70 shadow-[0_-12px_50px_rgba(15,23,42,0.25)]
+                   px-4 pt-2 pb-[calc(16px+env(safe-area-inset-bottom))]
+                   transition-all duration-200 ease-in"
+            [ngClass]="closing ? 'translate-y-full sm:translate-y-8 sm:opacity-0' : 'sheet-enter'"
+            (click)="$event.stopPropagation()" (ngSubmit)="save(false)"
+            role="dialog" aria-modal="true" [attr.aria-label]="sheetTitle">
+
+        <!-- Grabber + header -->
+        <div class="flex justify-center pb-3 sm:hidden"><span class="h-1.5 w-10 rounded-full bg-slate-400/40"></span></div>
+        <div class="flex items-center justify-between mb-4 sm:mt-2">
+          <button type="button" (click)="close()" aria-label="Close"
+                  class="h-9 w-9 grid place-items-center rounded-full bg-slate-500/10 text-slate-600 hover:bg-slate-500/20 active:scale-90 transition">
+            <i class="fas fa-xmark"></i>
+          </button>
+          <div class="text-center">
+            <h2 class="text-[17px] font-semibold text-slate-900 leading-tight">{{ sheetTitle }}</h2>
+            <p class="text-xs text-slate-500">{{ dateLabel }}</p>
+          </div>
+          <button *ngIf="editing" type="button" (click)="remove()" [disabled]="saving" aria-label="Delete transaction"
+                  class="h-9 w-9 grid place-items-center rounded-full bg-red-500/10 text-red-600 hover:bg-red-500/20 active:scale-90 transition">
+            <i class="fas fa-trash-can text-sm"></i>
+          </button>
+          <button *ngIf="!editing" type="button" (click)="toggleSmart()" [attr.aria-pressed]="showSmart"
+                  aria-label="Type it in words" title="Type it in words"
+                  class="h-9 w-9 grid place-items-center rounded-full transition active:scale-90"
+                  [ngClass]="showSmart ? 'bg-purple-500 text-white shadow-lg shadow-purple-500/30' : 'bg-purple-500/10 text-purple-600 hover:bg-purple-500/20'">
+            <i class="fas fa-wand-magic-sparkles text-sm"></i>
           </button>
         </div>
 
         <!-- Smart entry -->
-        <div *ngIf="!editing" class="search mb-3">
-          <i class="fas fa-wand-magic-sparkles" style="color: var(--ios-purple)"></i>
-          <input class="field" name="smart" [(ngModel)]="smartText" (ngModelChange)="applySmart($event)"
-                 autocomplete="off" placeholder='Type it: "250 swiggy" or "lent 500 to Ravi"' />
+        <div *ngIf="showSmart" class="mb-3 animate-fade-up">
+          <div class="relative">
+            <i class="fas fa-wand-magic-sparkles absolute left-3.5 top-1/2 -translate-y-1/2 text-purple-500 text-sm"></i>
+            <input #smartInput name="smart" [(ngModel)]="smartText" (ngModelChange)="applySmart($event)" autocomplete="off"
+                   placeholder='"250 swiggy" · "salary 52k" · "lent 500 to Ravi"'
+                   class="w-full rounded-2xl bg-white/90 pl-10 pr-3 py-3 text-[15px] text-slate-900 placeholder:text-slate-400
+                          ring-1 ring-purple-200 focus:ring-2 focus:ring-purple-400 outline-none transition" />
+          </div>
         </div>
 
         <!-- Kind -->
-        <div class="seg mb-4" role="group" aria-label="Type">
-          <button type="button" *ngFor="let k of kinds" [attr.aria-pressed]="kind === k.id"
-                  [disabled]="lockedToLoan && k.id !== kind"
-                  (click)="setKind(k.id)">{{ k.label }}</button>
-        </div>
+        <app-segmented [options]="kindOptions" [value]="kind" (valueChange)="setKind($event)"
+                       [pillColor]="style.gradient" label="Type"></app-segmented>
 
         <!-- Amount -->
-        <div class="text-center mb-1">
-          <div class="flex items-center justify-center">
-            <span class="text-[34px] font-semibold" [style.color]="kindColor">₹</span>
-            <input #amountInput class="amount-input" name="amount" [(ngModel)]="amountText"
-                   inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Amount"
-                   [style.color]="kindColor" [style.width.ch]="amountWidth" />
-          </div>
-          <p class="caption" *ngIf="amountHint">{{ amountHint }}</p>
+        <div class="relative mt-6 mb-1 flex items-end justify-center h-[72px] select-none" [class.animate-shake]="shake"
+             (click)="showSmart = false" aria-live="polite" [attr.aria-label]="'Amount ' + (amountText || '0')">
+          <span class="mb-2 mr-1 text-[32px] font-semibold transition-colors duration-300" [style.color]="style.solid">₹</span>
+          <span class="font-bold tracking-tight tabular-nums leading-none transition-[font-size] duration-300 ease-smooth"
+                [style.fontSize.px]="amountFontSize" [style.color]="style.solid">
+            <ng-container *ngIf="displayChars.length; else zero">
+              <span *ngFor="let c of displayChars; trackBy: trackIndex" class="inline-block animate-digit"
+                    [class.opacity-40]="c === ','">{{ c }}</span>
+            </ng-container>
+            <ng-template #zero><span class="text-slate-300">0</span></ng-template>
+          </span>
+          <span class="mb-2 ml-1 w-[3px] rounded-full animate-caret" [style.height.px]="amountFontSize * 0.75"
+                [style.background]="style.solid"></span>
+        </div>
+        <p class="text-center text-xs font-medium text-slate-500 mb-4 h-4">{{ amountHint }}</p>
+
+        <!-- Category bubbles -->
+        <div *ngIf="kind === 'expense' || kind === 'income'"
+             class="-mx-4 px-4 pt-2 pb-1 flex gap-2.5 overflow-x-auto snap-x snap-mandatory scroll-px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <ng-container *ngFor="let k of [kind]">
+            <button *ngFor="let c of orderedCategories; let i = index" type="button" (click)="pickCategory(c.name)"
+                    class="snap-start shrink-0 w-[62px] flex flex-col items-center gap-1.5 pt-1 animate-fade-up"
+                    [style.animationDelay.ms]="i * 22" [attr.aria-pressed]="category === c.name" [attr.aria-label]="c.label">
+              <span class="relative h-[52px] w-[52px] grid place-items-center rounded-full text-[24px] transition-all duration-300 ease-spring"
+                    [style.background]="c.tint" [class.scale-110]="category === c.name"
+                    [style.boxShadow]="category === c.name ? '0 0 0 2.5px #fff, 0 0 0 5px ' + style.solid : 'none'">
+                {{ c.emoji }}
+                <span *ngIf="category === c.name"
+                      class="absolute -right-1 -bottom-1 h-5 w-5 grid place-items-center rounded-full text-white text-[9px] ring-2 ring-white animate-scale-in"
+                      [style.background]="style.solid"><i class="fas fa-check"></i></span>
+              </span>
+              <span class="w-full truncate text-center text-[11px] font-medium transition-colors"
+                    [ngClass]="category === c.name ? 'text-slate-900' : 'text-slate-500'">{{ c.label }}</span>
+            </button>
+          </ng-container>
         </div>
 
-        <!-- Category (expense / income) -->
-        <ng-container *ngIf="kind === 'expense' || kind === 'income'">
-          <p class="list-header !px-1">Category</p>
-          <div class="grid grid-cols-4 sm:grid-cols-6 gap-2">
-            <button type="button" *ngFor="let c of orderedCategories"
-                    class="flex flex-col items-center gap-1 rounded-2xl py-2 px-1 transition-transform active:scale-95"
-                    [style.background]="category === c.name ? 'rgba(0,122,255,0.12)' : 'rgba(255,255,255,0.6)'"
-                    [style.boxShadow]="category === c.name ? 'inset 0 0 0 2px var(--ios-blue)' : 'none'"
-                    [attr.aria-pressed]="category === c.name" (click)="category = c.name">
-              <span class="icon-tile" [style.background]="c.tint">{{ c.emoji }}</span>
-              <span class="text-[11px] font-medium leading-tight text-center">{{ c.label }}</span>
+        <!-- People bubbles (loans) -->
+        <ng-container *ngIf="isLoan">
+          <div class="-mx-4 px-4 pt-2 pb-1 flex gap-2.5 overflow-x-auto snap-x scroll-px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <button type="button" (click)="showNewPerson = !showNewPerson" class="snap-start shrink-0 w-[62px] flex flex-col items-center gap-1.5 pt-1 animate-fade-up"
+                    [attr.aria-pressed]="showNewPerson" aria-label="Add a new person">
+              <span class="h-[52px] w-[52px] grid place-items-center rounded-full border-2 border-dashed text-lg transition-all duration-300 ease-spring"
+                    [ngClass]="showNewPerson ? 'rotate-45 border-transparent text-white' : 'border-slate-300 text-slate-500'"
+                    [style.background]="showNewPerson ? style.solid : 'transparent'">
+                <i class="fas fa-plus"></i>
+              </span>
+              <span class="text-[11px] font-medium text-slate-500">New</span>
+            </button>
+            <button *ngFor="let p of people; let i = index" type="button" (click)="pickPerson(p)"
+                    class="snap-start shrink-0 w-[62px] flex flex-col items-center gap-1.5 pt-1 animate-fade-up"
+                    [style.animationDelay.ms]="(i + 1) * 30" [attr.aria-pressed]="personId === p._id">
+              <span class="relative h-[52px] w-[52px] grid place-items-center rounded-full text-white font-semibold transition-all duration-300 ease-spring"
+                    [style.background]="color(p.name)" [class.scale-110]="personId === p._id"
+                    [style.boxShadow]="personId === p._id ? '0 0 0 2.5px #fff, 0 0 0 5px ' + style.solid : 'none'">
+                {{ initialsOf(p.name) }}
+                <span *ngIf="personId === p._id"
+                      class="absolute -right-1 -bottom-1 h-5 w-5 grid place-items-center rounded-full text-white text-[9px] ring-2 ring-white animate-scale-in"
+                      [style.background]="style.solid"><i class="fas fa-check"></i></span>
+              </span>
+              <span class="w-full truncate text-center text-[11px] font-medium"
+                    [ngClass]="personId === p._id ? 'text-slate-900' : 'text-slate-500'">{{ p.name.split(' ')[0] }}</span>
             </button>
           </div>
-        </ng-container>
 
-        <!-- Person (loans) -->
-        <ng-container *ngIf="kind === 'lent' || kind === 'borrowed'">
-          <p class="list-header !px-1">{{ kind === 'lent' ? 'Lent to' : 'Borrowed from' }}</p>
-          <div class="chip-row">
-            <button type="button" class="chip" (click)="showNewPerson = !showNewPerson"
-                    [attr.aria-pressed]="showNewPerson">
-              <i class="fas fa-plus"></i> New
-            </button>
-            <button type="button" class="chip" *ngFor="let p of people" [attr.aria-pressed]="personId === p._id"
-                    (click)="personId = p._id!; showNewPerson = false">
-              <span class="avatar !w-6 !h-6 !text-[10px]" [style.background]="color(p.name)">{{ initialsOf(p.name) }}</span>
-              {{ p.name }}
-            </button>
-          </div>
-          <p *ngIf="people.length === 0 && !showNewPerson" class="caption px-1">Add the person with "New".</p>
-
-          <div *ngIf="showNewPerson" class="glass-strong p-3 mt-2 grid grid-cols-2 gap-2 animate-pop">
-            <input class="field col-span-2" name="newName" [(ngModel)]="newName" placeholder="Name" autocomplete="off" />
-            <input class="field" name="newMobile" [(ngModel)]="newMobile" placeholder="Mobile (optional)" inputmode="tel" />
-            <select class="field" name="newRelation" [(ngModel)]="newRelation">
+          <div *ngIf="showNewPerson" class="mt-2 p-3 rounded-2xl bg-white/80 ring-1 ring-slate-200 grid grid-cols-2 gap-2 animate-fade-up">
+            <input name="newName" [(ngModel)]="newName" placeholder="Name" autocomplete="off"
+                   class="col-span-2 rounded-xl bg-slate-500/10 px-3 py-2.5 text-[15px] outline-none focus:bg-white focus:ring-2 focus:ring-blue-400/50 transition" />
+            <input name="newMobile" [(ngModel)]="newMobile" placeholder="Mobile (optional)" inputmode="tel"
+                   class="rounded-xl bg-slate-500/10 px-3 py-2.5 text-[15px] outline-none focus:bg-white focus:ring-2 focus:ring-blue-400/50 transition" />
+            <select name="newRelation" [(ngModel)]="newRelation"
+                    class="rounded-xl bg-slate-500/10 px-3 py-2.5 text-[15px] outline-none focus:bg-white focus:ring-2 focus:ring-blue-400/50 transition">
               <option *ngFor="let r of relations" [value]="r">{{ r }}</option>
             </select>
-            <button type="button" class="btn btn-tinted btn-sm col-span-2" [disabled]="!newName.trim() || addingPerson"
-                    (click)="addPerson()">
+            <button type="button" (click)="addPerson()" [disabled]="!newName.trim() || addingPerson"
+                    class="col-span-2 rounded-xl py-2.5 text-sm font-semibold text-white active:scale-[0.98] transition disabled:opacity-40"
+                    [style.background]="style.gradient">
               {{ addingPerson ? 'Adding…' : 'Add person' }}
             </button>
           </div>
         </ng-container>
 
-        <!-- Date -->
-        <p class="list-header !px-1">Date</p>
-        <div class="chip-row">
-          <button type="button" class="chip" [attr.aria-pressed]="dateMode === 'today'" (click)="dateMode = 'today'">Today</button>
-          <button type="button" class="chip" [attr.aria-pressed]="dateMode === 'yesterday'" (click)="dateMode = 'yesterday'">Yesterday</button>
-          <label class="chip" [attr.aria-pressed]="dateMode === 'custom'">
-            <i class="far fa-calendar"></i>
-            <input type="date" name="customDate" [(ngModel)]="customDate" (ngModelChange)="dateMode = 'custom'"
-                   [max]="today" class="bg-transparent outline-none text-sm" aria-label="Pick a date" />
-          </label>
+        <!-- Date + note -->
+        <div class="flex gap-2 mt-3">
+          <div class="flex shrink-0 p-1 rounded-2xl bg-slate-500/10">
+            <button type="button" (click)="dateMode = 'today'"
+                    class="px-3 py-1.5 rounded-xl text-[13px] font-semibold transition-all duration-300"
+                    [ngClass]="dateMode === 'today' ? 'bg-white text-slate-900 shadow' : 'text-slate-500'">Today</button>
+            <button type="button" (click)="dateMode = 'yesterday'"
+                    class="px-3 py-1.5 rounded-xl text-[13px] font-semibold transition-all duration-300"
+                    [ngClass]="dateMode === 'yesterday' ? 'bg-white text-slate-900 shadow' : 'text-slate-500'">Yest.</button>
+            <button type="button" (click)="openDatePicker()" aria-label="Pick a date"
+                    class="relative px-3 py-1.5 rounded-xl text-[13px] font-semibold transition-all duration-300"
+                    [ngClass]="dateMode === 'custom' ? 'bg-white text-slate-900 shadow' : 'text-slate-500'">
+              <i class="far fa-calendar"></i><span *ngIf="dateMode === 'custom'" class="ml-1">{{ customDateLabel }}</span>
+              <input #dateInput type="date" name="customDate" [(ngModel)]="customDate" (ngModelChange)="dateMode = 'custom'"
+                     [max]="today" tabindex="-1" aria-hidden="true" class="absolute inset-0 opacity-0 pointer-events-none" />
+            </button>
+          </div>
+          <div class="relative flex-1 min-w-0">
+            <i class="fas fa-pen absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-slate-400"></i>
+            <input name="note" [(ngModel)]="note" maxlength="500" placeholder="Add note" autocomplete="off"
+                   class="w-full h-full rounded-2xl bg-slate-500/10 pl-8 pr-3 text-[15px] text-slate-900 placeholder:text-slate-400
+                          outline-none focus:bg-white focus:ring-2 focus:ring-blue-400/50 transition" />
+          </div>
         </div>
 
-        <!-- Note -->
-        <p class="list-header !px-1">Note</p>
-        <input class="field" name="note" [(ngModel)]="note" maxlength="500" placeholder="Optional" autocomplete="off" />
+        <p *ngIf="error" class="mt-3 text-sm font-medium text-red-600 text-center animate-fade-up" role="alert">{{ error }}</p>
 
-        <p *ngIf="error" class="text-sm mt-3 text-neg" role="alert">{{ error }}</p>
+        <!-- Keypad -->
+        <div class="grid grid-cols-3 gap-2 mt-4 select-none">
+          <button *ngFor="let k of keys" type="button" (click)="press(k)"
+                  (pointerdown)="k === 'del' && startClearTimer()" (pointerup)="stopClearTimer()" (pointerleave)="stopClearTimer()"
+                  class="h-[52px] rounded-2xl bg-white/75 text-[24px] font-medium text-slate-900
+                         shadow-[0_1px_0_rgba(15,23,42,0.06)] hover:bg-white active:scale-[0.9] active:bg-slate-100
+                         transition-transform duration-150 ease-spring"
+                  [attr.aria-label]="k === 'del' ? 'Delete digit (hold to clear)' : k">
+            <i *ngIf="k === 'del'; else digit" class="fas fa-delete-left text-xl text-slate-600"></i>
+            <ng-template #digit>{{ k }}</ng-template>
+          </button>
+        </div>
 
         <!-- Actions -->
-        <div class="mt-5 flex gap-2">
-          <button *ngIf="editing" type="button" class="btn btn-tinted-red" (click)="remove()" [disabled]="saving"
-                  aria-label="Delete transaction">
-            <i class="fas fa-trash"></i>
+        <div class="flex gap-2 mt-3">
+          <button *ngIf="!editing" type="button" (click)="save(true)" [disabled]="saving"
+                  title="Save & add another" aria-label="Save and add another"
+                  class="h-14 w-14 shrink-0 grid place-items-center rounded-2xl bg-slate-500/10 text-slate-700 hover:bg-slate-500/20 active:scale-90 transition">
+            <i class="fas fa-layer-group"></i>
           </button>
-          <button *ngIf="!editing" type="button" class="btn btn-tinted flex-1" [disabled]="!canSave || saving"
-                  (click)="save(true)" title="Save and keep adding">
-            <i class="fas fa-plus text-sm"></i> Save &amp; new
-          </button>
-          <button type="submit" class="btn btn-primary flex-1" [disabled]="!canSave || saving">
-            {{ saving ? 'Saving…' : (editing ? 'Save changes' : 'Add') }}
+          <button type="submit" [disabled]="saving"
+                  class="relative flex-1 h-14 overflow-hidden rounded-2xl text-white text-[17px] font-semibold
+                         active:scale-[0.97] transition-all duration-300 ease-smooth"
+                  [style.background]="canSave ? style.gradient : '#cbd5e1'"
+                  [style.boxShadow]="canSave ? '0 10px 24px ' + style.shadow : 'none'">
+            <span *ngIf="canSave && !saving" class="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-white/30 blur-md animate-shine"></span>
+            <span class="relative inline-flex items-center gap-2">
+              <i *ngIf="saving" class="fas fa-circle-notch animate-spin"></i>
+              {{ saving ? 'Saving…' : primaryLabel }}
+            </span>
           </button>
         </div>
       </form>
@@ -141,17 +232,14 @@ const RECENT_KEY = 'mm.recentCategories';
   `
 })
 export class QuickAddSheetComponent {
-  @ViewChild('amountInput') amountInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('smartInput') smartInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('dateInput') dateInput?: ElementRef<HTMLInputElement>;
 
-  readonly kinds: { id: EntryKind; label: string }[] = [
-    { id: 'expense', label: 'Expense' },
-    { id: 'income', label: 'Income' },
-    { id: 'lent', label: 'Lent' },
-    { id: 'borrowed', label: 'Borrowed' }
-  ];
+  readonly keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'];
   readonly relations = ['Friend', 'Family', 'Colleague', 'Relative', 'Other'];
 
   open = false;
+  closing = false;
   editing: Transaction | null = null;
   lockedToLoan = false;
 
@@ -163,8 +251,10 @@ export class QuickAddSheetComponent {
   customDate = todayLocalISO();
   note = '';
   smartText = '';
+  showSmart = false;
   error = '';
   saving = false;
+  shake = false;
 
   people: Person[] = [];
   showNewPerson = false;
@@ -175,6 +265,9 @@ export class QuickAddSheetComponent {
 
   today = todayLocalISO();
 
+  private clearTimer?: ReturnType<typeof setTimeout>;
+  private closeTimer?: ReturnType<typeof setTimeout>;
+
   constructor(
     private quickAdd: QuickAddService,
     private transactionService: TransactionService,
@@ -184,17 +277,38 @@ export class QuickAddSheetComponent {
     effect(() => {
       const options = this.quickAdd.state();
       if (options) this.start(options);
-      else this.open = false;
+      else { this.open = false; this.closing = false; }
       document.body.style.overflow = options ? 'hidden' : '';
     }, { allowSignalWrites: true });
   }
 
-  @HostListener('document:keydown.escape')
-  onEscape(): void {
-    if (this.open) this.close();
+  // ---------- Keyboard (desktop) ----------
+
+  @HostListener('document:keydown', ['$event'])
+  onKey(e: KeyboardEvent): void {
+    if (!this.open || this.closing) return;
+    if (e.key === 'Escape') { this.close(); return; }
+    const target = e.target as HTMLElement;
+    if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (/^[0-9]$/.test(e.key) || e.key === '.') { e.preventDefault(); this.press(e.key); }
+    else if (e.key === 'Backspace') { e.preventDefault(); this.press('del'); }
+    else if (e.key === 'Enter') { e.preventDefault(); this.save(false); }
   }
 
   // ---------- Derived ----------
+
+  get style(): KindStyle { return KIND_STYLES[this.kind]; }
+
+  get kindOptions(): SegmentOption<EntryKind>[] {
+    const lock = (id: EntryKind) => this.lockedToLoan && id !== this.kind;
+    return [
+      { id: 'expense', label: 'Expense', disabled: lock('expense') },
+      { id: 'income', label: 'Income', disabled: lock('income') },
+      { id: 'lent', label: 'Lent', disabled: lock('lent') },
+      { id: 'borrowed', label: 'Borrowed', disabled: lock('borrowed') }
+    ];
+  }
 
   get sheetTitle(): string {
     if (this.editing) return `Edit ${this.kindTitle.toLowerCase()}`;
@@ -205,24 +319,49 @@ export class QuickAddSheetComponent {
     return { expense: 'Expense', income: 'Income', lent: 'Loan given', borrowed: 'Loan taken' }[this.kind];
   }
 
-  get kindColor(): string {
-    return { expense: 'var(--text-red)', income: 'var(--text-green)', lent: 'var(--text-orange)', borrowed: 'var(--text-blue)' }[this.kind];
+  get dateLabel(): string {
+    const d = new Date(this.dateValue() + 'T00:00:00');
+    const prefix = this.dateMode === 'today' ? 'Today, ' : this.dateMode === 'yesterday' ? 'Yesterday, ' : '';
+    return prefix + d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(prefix ? {} : { weekday: 'short' }) });
+  }
+
+  get customDateLabel(): string {
+    return new Date(this.customDate + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   }
 
   get amount(): number | null {
-    const n = Number(String(this.amountText).replace(/,/g, '').trim());
+    const n = Number(this.amountText);
     return this.amountText !== '' && Number.isFinite(n) && n > 0 ? round2(n) : null;
   }
 
-  get amountWidth(): number {
-    return Math.max(1, String(this.amountText || '0').length) + 0.3;
+  /** Typed amount with Indian grouping, keeping a trailing "." or typed decimals. */
+  get displayChars(): string[] {
+    if (!this.amountText) return [];
+    const [int, dec] = this.amountText.split('.');
+    const grouped = new Intl.NumberFormat('en-IN').format(Number(int || '0'));
+    return [...(dec !== undefined ? `${grouped}.${dec}` : grouped)];
+  }
+
+  get amountFontSize(): number {
+    const len = this.displayChars.length;
+    if (len <= 5) return 64;
+    if (len <= 7) return 54;
+    if (len <= 9) return 46;
+    return 38;
   }
 
   get amountHint(): string {
     if (this.editing && this.lockedToLoan) {
-      return `₹${new Intl.NumberFormat('en-IN').format(repaidAmount(this.editing))} already repaid`;
+      return `₹${this.fmt(repaidAmount(this.editing))} already repaid`;
     }
-    return '';
+    return this.style.hint;
+  }
+
+  get primaryLabel(): string {
+    if (this.editing) return 'Save changes';
+    if (this.amount === null) return 'Enter amount';
+    if (this.isLoan && !this.personId) return 'Choose a person';
+    return `Add ₹${this.fmt(this.amount)}`;
   }
 
   get isLoan(): boolean {
@@ -248,12 +387,16 @@ export class QuickAddSheetComponent {
 
   color(name: string): string { return avatarColor(name); }
   initialsOf(name: string): string { return initials(name); }
+  trackIndex(i: number): number { return i; }
+  private fmt(n: number): string { return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(n); }
 
   // ---------- Lifecycle ----------
 
   private start(options: QuickAddOptions): void {
+    clearTimeout(this.closeTimer);
     this.reset();
     this.open = true;
+    this.closing = false;
     const t = options.transaction;
 
     if (t) {
@@ -276,7 +419,6 @@ export class QuickAddSheetComponent {
     }
 
     this.loadPeople();
-    setTimeout(() => this.amountInput?.nativeElement.focus(), 350);
   }
 
   private reset(): void {
@@ -290,6 +432,7 @@ export class QuickAddSheetComponent {
     this.customDate = this.today;
     this.note = '';
     this.smartText = '';
+    this.showSmart = false;
     this.error = '';
     this.saving = false;
     this.showNewPerson = false;
@@ -298,8 +441,11 @@ export class QuickAddSheetComponent {
     this.newRelation = 'Friend';
   }
 
+  /** Plays the slide-down, then really closes. */
   close(): void {
-    this.quickAdd.close();
+    if (this.closing) return;
+    this.closing = true;
+    this.closeTimer = setTimeout(() => this.quickAdd.close(), 200);
   }
 
   setKind(kind: EntryKind): void {
@@ -312,7 +458,74 @@ export class QuickAddSheetComponent {
     }
   }
 
+  pickCategory(name: string): void {
+    this.category = name;
+    this.tap();
+  }
+
+  pickPerson(p: Person): void {
+    this.personId = p._id!;
+    this.showNewPerson = false;
+    this.error = '';
+    this.tap();
+  }
+
+  openDatePicker(): void {
+    const input = this.dateInput?.nativeElement as (HTMLInputElement & { showPicker?: () => void }) | undefined;
+    try {
+      if (input?.showPicker) input.showPicker();
+      else input?.focus();
+    } catch {
+      input?.focus();
+    }
+  }
+
+  // ---------- Keypad ----------
+
+  press(key: string): void {
+    this.error = '';
+    let text = this.amountText;
+    if (key === 'del') {
+      text = text.slice(0, -1);
+    } else if (key === '.') {
+      if (text.includes('.')) return this.bump();
+      text = (text || '0') + '.';
+    } else {
+      const [int, dec] = text.split('.');
+      if (dec !== undefined && dec.length >= 2) return this.bump();
+      if (dec === undefined && int.length >= MAX_INTEGER_DIGITS) return this.bump();
+      text = text === '0' ? key : text + key;
+    }
+    this.amountText = text;
+    this.tap();
+  }
+
+  startClearTimer(): void {
+    this.clearTimer = setTimeout(() => { this.amountText = ''; this.tap(20); }, 550);
+  }
+
+  stopClearTimer(): void {
+    clearTimeout(this.clearTimer);
+  }
+
+  /** Small vibration on Android (ignored elsewhere). */
+  private tap(ms = 8): void {
+    try { navigator.vibrate?.(ms); } catch { /* not supported */ }
+  }
+
+  /** Shake the amount to say "no". */
+  private bump(): void {
+    this.shake = false;
+    setTimeout(() => { this.shake = true; setTimeout(() => this.shake = false, 450); });
+    this.tap(30);
+  }
+
   // ---------- Smart entry ----------
+
+  toggleSmart(): void {
+    this.showSmart = !this.showSmart;
+    if (this.showSmart) setTimeout(() => this.smartInput?.nativeElement.focus(), 50);
+  }
 
   applySmart(text: string): void {
     const parsed = parseQuickEntry(text, this.people);
@@ -362,11 +575,16 @@ export class QuickAddSheetComponent {
   private dateValue(): string {
     if (this.dateMode === 'today') return todayLocalISO();
     if (this.dateMode === 'yesterday') return this.yesterday();
-    return this.customDate;
+    return this.customDate || todayLocalISO();
   }
 
   save(keepOpen: boolean): void {
-    if (!this.canSave || this.saving) return;
+    if (this.saving) return;
+    if (!this.canSave) {
+      this.error = this.amount === null ? 'Enter an amount' : this.isLoan && !this.personId ? 'Choose who the loan is with' : 'Pick a date';
+      this.bump();
+      return;
+    }
     this.error = '';
 
     const payload: Omit<Transaction, '_id'> = this.isLoan
@@ -395,13 +613,15 @@ export class QuickAddSheetComponent {
       next: () => {
         if (!this.isLoan) this.remember(this.kind, payload.category);
         this.quickAdd.notifyChanged();
-        this.toast.show(this.editing ? 'Saved' : `${this.kindTitle} added · ₹${new Intl.NumberFormat('en-IN').format(payload.amount)}`);
+        this.toast.show(this.editing ? 'Saved' : `${this.kindTitle} added · ₹${this.fmt(payload.amount)}`);
+        this.tap(15);
         if (keepOpen) {
           const kind = this.kind;
+          const personId = this.personId;
           this.reset();
           this.kind = kind;
+          this.personId = this.isLoan ? personId : '';
           this.category = this.recent(kind)[0] || '';
-          this.amountInput?.nativeElement.focus();
         } else {
           this.close();
         }
@@ -409,6 +629,7 @@ export class QuickAddSheetComponent {
       error: err => {
         this.saving = false;
         this.error = err.error?.message || 'Could not save. Please try again.';
+        this.bump();
       }
     });
   }
