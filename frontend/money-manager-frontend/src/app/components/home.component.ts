@@ -15,17 +15,17 @@ import { I18N_PIPES } from '../services/i18n.pipes';
     <div class="min-h-screen">
       <!-- Floating glass nav -->
       <header class="sticky top-3 z-50 px-3">
-        <nav class="max-w-6xl mx-auto flex items-center justify-between rounded-full px-3 py-2 sm:px-4
+        <nav class="max-w-6xl mx-auto flex items-center justify-between gap-2 rounded-full pl-2.5 pr-2 py-2 sm:px-4
                     bg-white/70 backdrop-blur-2xl border border-white/80 shadow-[0_8px_30px_rgba(30,41,99,0.1)] animate-fade-up">
-          <a routerLink="/" class="flex items-center gap-2">
-            <span class="h-9 w-9 grid place-items-center rounded-xl bg-gradient-to-br from-blue-500 to-violet-600 text-white shadow-md">
+          <a routerLink="/" class="flex items-center gap-2 min-w-0">
+            <span class="h-8 w-8 sm:h-9 sm:w-9 shrink-0 grid place-items-center rounded-xl bg-gradient-to-br from-blue-500 to-violet-600 text-white shadow-md">
               <i class="fas fa-indian-rupee-sign text-sm"></i>
             </span>
-            <span class="font-bold tracking-tight text-slate-900">{{ 'Money Manager' | t }}</span>
+            <span class="font-bold tracking-tight text-slate-900 whitespace-nowrap text-[15px] sm:text-base max-[379px]:hidden">{{ 'Money Manager' | t }}</span>
           </a>
-          <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button type="button" (click)="i18n.set(i18n.isHindi() ? 'en' : 'hi')" [attr.aria-label]="'Change language' | t"
-                    class="px-3 py-2 text-sm font-semibold text-slate-700 rounded-full hover:bg-slate-500/10 transition">
+                    class="h-9 min-w-9 px-2 sm:px-3 text-sm font-semibold text-slate-700 rounded-full hover:bg-slate-500/10 transition whitespace-nowrap">
               {{ i18n.isHindi() ? 'EN' : 'हिं' }}
             </button>
             <button type="button" (click)="theme.set(theme.resolved() === 'dark' ? 'light' : 'dark')" [attr.aria-label]="'Switch light or dark mode' | t"
@@ -33,10 +33,10 @@ import { I18N_PIPES } from '../services/i18n.pipes';
               <i class="fas" [ngClass]="theme.resolved() === 'dark' ? 'fa-sun' : 'fa-moon'"></i>
             </button>
             <ng-container *ngIf="!signedIn">
-              <a routerLink="/login" class="px-4 py-2 text-sm font-semibold text-slate-700 rounded-full hover:bg-slate-500/10 transition">{{ 'Login' | t }}</a>
-              <a routerLink="/register" class="px-4 py-2 text-sm font-semibold text-white rounded-full bg-gradient-to-r from-blue-500 to-violet-600 shadow-md shadow-indigo-500/30 active:scale-95 transition">{{ 'Get Started' | t }}</a>
+              <a routerLink="/login" class="hidden sm:inline-block px-4 py-2 text-sm font-semibold text-slate-700 rounded-full hover:bg-slate-500/10 transition whitespace-nowrap">{{ 'Login' | t }}</a>
+              <a routerLink="/register" class="px-3.5 sm:px-4 py-2 text-sm font-semibold text-white whitespace-nowrap rounded-full bg-gradient-to-r from-blue-500 to-violet-600 shadow-md shadow-indigo-500/30 active:scale-95 transition">{{ 'Get Started' | t }}</a>
             </ng-container>
-            <a *ngIf="signedIn" routerLink="/dashboard" class="px-4 py-2 text-sm font-semibold text-white rounded-full bg-gradient-to-r from-blue-500 to-violet-600 shadow-md active:scale-95 transition">{{ 'Open app' | t }} <i class="fas fa-arrow-right text-xs ml-1"></i></a>
+            <a *ngIf="signedIn" routerLink="/dashboard" class="px-3.5 sm:px-4 py-2 text-sm font-semibold text-white whitespace-nowrap rounded-full bg-gradient-to-r from-blue-500 to-violet-600 shadow-md active:scale-95 transition">{{ 'Open app' | t }}<i class="fas fa-arrow-right text-xs ml-1.5 hidden sm:inline"></i></a>
           </div>
         </nav>
       </header>
