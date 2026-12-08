@@ -24,6 +24,11 @@ export const routes: Routes = [
     loadComponent: () => import('./components/advanced-chart.component').then(m => m.AdvancedChartComponent),
     canActivate: [authGuard] 
   },
+  {
+    path: 'loans',
+    loadComponent: () => import('./components/loans.component').then(m => m.LoansComponent),
+    canActivate: [authGuard]
+  },
   { 
     path: 'portfolio', 
     loadComponent: () => import('./components/portfolio.component').then(m => m.PortfolioComponent),

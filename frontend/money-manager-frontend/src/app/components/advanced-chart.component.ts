@@ -13,38 +13,17 @@ Chart.register(...registerables);
   standalone: true,
   imports: [CommonModule, RouterModule, BaseChartDirective],
   template: `
-    <div class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50">
+    <div class="min-h-screen" style="padding-bottom: var(--tabbar-space)">
       <!-- Navigation -->
-      <nav class="bg-white/80 backdrop-blur-md shadow-lg border-b border-gray-200/50">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="flex items-center justify-between h-16">
-            <button
-              routerLink="/dashboard"
-              class="flex items-center space-x-2 text-gray-600 hover:text-blue-600 transition-colors duration-200"
-            >
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
-              </svg>
-              <span class="font-medium">Back</span>
-            </button>
-            
-            <div class="absolute left-1/2 transform -translate-x-1/2">
-              <small class="text-sm font-medium bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent whitespace-nowrap">
-                Advanced Analytics
-              </small>
-            </div>
-            
-            <div class="w-6 h-6 bg-gradient-to-r from-blue-600 to-purple-600 rounded-lg flex items-center justify-center">
-              <i class="fas fa-chart-line text-white text-xs"></i>
-            </div>
-          </div>
-        </div>
-      </nav>
+      <header class="max-w-7xl mx-auto px-4 lg:px-6 pt-6 animate-pop">
+        <p class="caption font-medium">Charts & trends</p>
+        <h1 class="large-title">Insights</h1>
+      </header>
 
       <div class="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
         <!-- Summary Cards -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div class="bg-white/70 backdrop-blur-sm border border-gray-200/50 rounded-2xl p-6">
+          <div class="glass p-6">
             <div class="flex items-center justify-between">
               <div>
                 <p class="text-sm font-medium text-gray-600 mb-1">Total Income</p>
@@ -58,7 +37,7 @@ Chart.register(...registerables);
             </div>
           </div>
 
-          <div class="bg-white/70 backdrop-blur-sm border border-gray-200/50 rounded-2xl p-6">
+          <div class="glass p-6">
             <div class="flex items-center justify-between">
               <div>
                 <p class="text-sm font-medium text-gray-600 mb-1">Total Expenses</p>
@@ -72,7 +51,7 @@ Chart.register(...registerables);
             </div>
           </div>
 
-          <div class="bg-white/70 backdrop-blur-sm border border-gray-200/50 rounded-2xl p-6">
+          <div class="glass p-6">
             <div class="flex items-center justify-between">
               <div>
                 <p class="text-sm font-medium text-gray-600 mb-1">Net Balance</p>
@@ -92,7 +71,7 @@ Chart.register(...registerables);
         <!-- Charts Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
           <!-- Income vs Expense Chart -->
-          <div class="bg-white/70 backdrop-blur-sm border border-gray-200/50 rounded-2xl p-6">
+          <div class="glass p-6">
             <h3 class="text-lg font-semibold text-gray-900 mb-4">Income vs Expenses</h3>
             <div class="h-64">
               <canvas baseChart
@@ -104,7 +83,7 @@ Chart.register(...registerables);
           </div>
 
           <!-- Category Breakdown -->
-          <div class="bg-white/70 backdrop-blur-sm border border-gray-200/50 rounded-2xl p-6">
+          <div class="glass p-6">
             <h3 class="text-lg font-semibold text-gray-900 mb-4">Expense Categories</h3>
             <div class="h-64">
               <canvas baseChart
@@ -116,7 +95,7 @@ Chart.register(...registerables);
           </div>
 
           <!-- Spending Pattern -->
-          <div class="bg-white/70 backdrop-blur-sm border border-gray-200/50 rounded-2xl p-6 lg:col-span-2">
+          <div class="glass p-6 lg:col-span-2">
             <div class="flex items-center justify-between mb-4">
               <h3 class="text-lg font-semibold text-gray-900">Smart Insights</h3>
               <div class="flex items-center space-x-2 text-sm text-gray-500">

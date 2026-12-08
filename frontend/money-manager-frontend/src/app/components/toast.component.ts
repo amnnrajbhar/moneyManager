@@ -2,16 +2,14 @@ import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ToastService } from '../services/toast.service';
 
+/** Small "Dynamic Island" style message at the top; never blocks the screen. */
 @Component({
   selector: 'app-toast',
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div *ngIf="toastService.toast$ | async as message" 
-         class="fixed inset-0 z-[9999] flex items-center justify-center backdrop-blur-sm bg-black bg-opacity-30">
-      <div class="text-white text-sm font-normal italic px-6 py-3 text-center animate-pulse">
-        {{ message }}
-      </div>
+    <div aria-live="polite" aria-atomic="true">
+      <div *ngIf="toastService.toast$ | async as message" class="toast-pill">{{ message }}</div>
     </div>
   `
 })
