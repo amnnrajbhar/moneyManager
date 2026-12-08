@@ -9,6 +9,10 @@ export const routes: Routes = [
   { path: '', component: HomeComponent },
   { path: 'login', component: LoginComponent },
   { path: 'register', component: RegisterComponent },
+  {
+    path: 'reset-password',
+    loadComponent: () => import('./components/reset-password.component').then(m => m.ResetPasswordComponent)
+  },
   { path: 'dashboard', component: DashboardComponent, canActivate: [authGuard] },
   { 
     path: 'add-transaction', 

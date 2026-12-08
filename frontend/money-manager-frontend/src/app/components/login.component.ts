@@ -103,6 +103,13 @@ import { SeoService } from '../services/seo.service';
               {{ loading ? 'Signing in...' : 'Sign In' }}
             </button>
 
+            <!-- Forgot Password Link -->
+            <div class="text-center">
+              <a routerLink="/reset-password" class="text-sm font-medium text-blue-600 hover:text-blue-500 transition-colors duration-200">
+                Forgot password?
+              </a>
+            </div>
+
             <!-- Register Link -->
             <div class="text-center pt-4">
               <p class="text-sm text-gray-600">

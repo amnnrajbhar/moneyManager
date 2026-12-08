@@ -49,4 +49,33 @@ router.post('/login', async (req, res) => {
   }
 });
 
+// Reset Password (simple: email + new password, no verification)
+// WARNING: This has no ownership verification. Anyone who knows an email can
+// reset that account's password. Acceptable only for a private/trusted app.
+// For public use, replace with an email-token flow.
+router.post('/reset-password', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({ message: 'Email and new password are required' });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters' });
+    }
+
+    const user = await User.findOne({ email: email.toLowerCase() });
+    if (!user) {
+      return res.status(404).json({ message: 'No account found with that email' });
+    }
+
+    user.password = password; // pre('save') hook hashes it
+    await user.save();
+
+    res.json({ message: 'Password reset successfully. You can now sign in.' });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
 module.exports = router;

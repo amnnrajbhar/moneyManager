@@ -41,6 +41,10 @@ export class AuthService {
       .pipe(tap(response => this.setSession(response)));
   }
 
+  resetPassword(email: string, password: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.apiUrl}/reset-password`, { email, password });
+  }
+
   logout(): void {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
