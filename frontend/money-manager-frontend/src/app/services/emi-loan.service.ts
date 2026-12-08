@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { EmiLoan, PrepayMode } from './emi-calc';
+import { EmiLoan, PrepayMode, RateMode } from './emi-calc';
 
 @Injectable({ providedIn: 'root' })
 export class EmiLoanService {
@@ -32,6 +32,23 @@ export class EmiLoanService {
 
   prepay(id: string, body: { amount: number; date: string; mode: PrepayMode; note?: string }): Observable<EmiLoan> {
     return this.http.post<EmiLoan>(`${this.apiUrl}/${id}/prepay`, body);
+  }
+
+  /** Subsidy / credit (e.g. PMAY): lowers principal, not an expense. */
+  credit(id: string, body: { amount: number; date: string; mode: PrepayMode; note?: string }): Observable<EmiLoan> {
+    return this.http.post<EmiLoan>(`${this.apiUrl}/${id}/credit`, body);
+  }
+
+  changeRate(id: string, body: { annualRate: number; date: string; mode: RateMode }): Observable<EmiLoan> {
+    return this.http.post<EmiLoan>(`${this.apiUrl}/${id}/rate`, body);
+  }
+
+  /** Match the bank's figures exactly. */
+  sync(id: string, body: {
+    balance: number; annualRate: number; emi?: number; remaining?: number;
+    nextDue?: string; emisPaid?: number; interestPaid?: number; date: string;
+  }): Observable<EmiLoan> {
+    return this.http.post<EmiLoan>(`${this.apiUrl}/${id}/sync`, body);
   }
 
   undo(id: string, entryId: string): Observable<EmiLoan> {

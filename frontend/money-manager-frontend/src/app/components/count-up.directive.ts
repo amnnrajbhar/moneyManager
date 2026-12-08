@@ -1,4 +1,5 @@
-import { Directive, ElementRef, Input, OnChanges, OnDestroy } from '@angular/core';
+import { Directive, ElementRef, Input, OnChanges, OnDestroy, effect } from '@angular/core';
+import { I18nService } from '../services/i18n.service';
 
 /**
  * Animates a number from its previous value to the new one (Indian grouping).
@@ -18,12 +19,12 @@ export class CountUpDirective implements OnChanges, OnDestroy {
 
   private current = 0;
   private frame = 0;
-  private format = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
-
-  constructor(private el: ElementRef<HTMLElement>) {}
+  constructor(private el: ElementRef<HTMLElement>, private i18n: I18nService) {
+    // Re-draw in the new digits when the language changes
+    effect(() => { this.i18n.lang(); this.render(this.current); });
+  }
 
   ngOnChanges(): void {
-    this.format = new Intl.NumberFormat('en-IN', { maximumFractionDigits: this.countUpDecimals });
     const target = Number(this.countUp) || 0;
     const from = this.current;
     cancelAnimationFrame(this.frame);
@@ -51,6 +52,6 @@ export class CountUpDirective implements OnChanges, OnDestroy {
   private render(value: number, rounding = false): void {
     this.current = value;
     const v = this.countUpAbs ? Math.abs(value) : value;
-    this.el.nativeElement.textContent = this.format.format(rounding ? Math.round(v) : v);
+    this.el.nativeElement.textContent = this.i18n.num(rounding ? Math.round(v) : v, this.countUpDecimals);
   }
 }

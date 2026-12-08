@@ -1,17 +1,29 @@
 /**
  * EMI loan maths (monthly reducing balance). Same rules as backend/emi.js,
  * so what you preview here is exactly what the server records.
+ *
+ * Entries, replayed in order:
+ *   emi · prepayment (your money) · credit (e.g. PMAY subsidy, not your money)
+ *   rate (floating rate change) · sync (match the bank's figures exactly)
  */
 
 export type EmiLoanType = 'home' | 'car' | 'personal' | 'education' | 'gold' | 'other';
 export type PrepayMode = 'reduce_tenure' | 'reduce_emi';
+export type RateMode = 'keep_emi' | 'keep_tenure';
 
 export interface EmiEntry {
   _id?: string;
-  kind: 'emi' | 'prepayment';
-  amount: number;
+  kind: 'emi' | 'prepayment' | 'credit' | 'rate' | 'sync';
+  amount?: number;
   date: string;
-  mode?: PrepayMode;
+  mode?: PrepayMode | RateMode;
+  rate?: number;
+  balance?: number;
+  emi?: number;
+  remaining?: number;
+  emisPaid?: number;
+  interestPaid?: number;
+  nextDue?: string;
   transactionId?: string;
   note?: string;
 }
@@ -34,10 +46,18 @@ export interface LoanState {
   balance: number;
   emi: number;
   remaining: number;
+  /** Current annual rate (changes with rate entries / syncs). */
+  rate: number;
   emisPaid: number;
   interestPaid: number;
   principalPaid: number;
   prepaid: number;
+  credited: number;
+  /** Interest saved by prepayments and credits, measured when each was made. */
+  saved: number;
+  anchorDate: string;
+  anchorPaid: number;
+  syncedAt: string | null;
 }
 
 export interface ScheduleRow {
@@ -60,14 +80,14 @@ export interface LoanSummary {
   state: LoanState;
   closed: boolean;
   nextEmi: number;
+  /** How the next EMI splits. */
+  nextInterest: number;
+  nextPrincipal: number;
   nextDue: Date | null;
   overdueBy: number;
   endDate: Date | null;
   totalMonths: number;
   futureInterest: number;
-  /** Interest the original plan would have cost in total. */
-  plannedInterest: number;
-  /** Interest saved by prepayments so far. */
   interestSaved: number;
   repaidPercent: number;
 }
@@ -114,8 +134,10 @@ export function monthsFor(balance: number, emi: number, annualRate: number): num
   return Math.ceil(-Math.log(1 - (balance * r) / emi) / Math.log(1 + r) - 1e-9);
 }
 
-function emiStep(state: Pick<LoanState, 'balance' | 'emi' | 'remaining'>, annualRate: number) {
-  const r = annualRate / 12 / 100;
+type StepState = Pick<LoanState, 'balance' | 'emi' | 'remaining' | 'rate'>;
+
+function emiStep(state: StepState) {
+  const r = state.rate / 12 / 100;
   const interest = round2(state.balance * r);
   const lastMonth = state.remaining <= 1;
   const payment = lastMonth ? round2(state.balance + interest) : Math.min(state.emi, round2(state.balance + interest));
@@ -123,17 +145,47 @@ function emiStep(state: Pick<LoanState, 'balance' | 'emi' | 'remaining'>, annual
   return { payment, interest, principal, balance: round2(Math.max(0, state.balance - principal)) };
 }
 
+export function futureInterest(state: StepState): number {
+  const s = { balance: state.balance, emi: state.emi, remaining: state.remaining, rate: state.rate };
+  let total = 0;
+  for (let n = 0; s.balance > 0 && n < 600; n++) {
+    const step = emiStep(s);
+    total += step.interest;
+    s.balance = step.balance;
+    s.remaining = Math.max(0, s.remaining - 1);
+  }
+  return round2(total);
+}
+
+function applyReduction(s: LoanState, amount: number, mode: PrepayMode): number {
+  const pay = Math.min(amount, s.balance);
+  s.balance = round2(s.balance - pay);
+  s.principalPaid = round2(s.principalPaid + pay);
+  if (s.balance <= 0) {
+    s.balance = 0;
+    s.remaining = 0;
+  } else if (mode === 'reduce_emi') {
+    s.emi = emiFor(s.balance, s.rate, s.remaining);
+  } else {
+    s.remaining = monthsFor(s.balance, s.emi, s.rate);
+  }
+  return pay;
+}
+
 /** Where a loan stands after its recorded history. */
-export function replay(loan: Pick<EmiLoan, 'principal' | 'annualRate' | 'tenureMonths' | 'emisPaidBefore' | 'entries'>): LoanState {
-  const rate = loan.annualRate;
+export function replay(loan: Pick<EmiLoan, 'principal' | 'annualRate' | 'tenureMonths' | 'emisPaidBefore' | 'entries' | 'startDate'>): LoanState {
   const s: LoanState = {
     balance: round2(loan.principal),
-    emi: emiFor(loan.principal, rate, loan.tenureMonths),
+    emi: emiFor(loan.principal, loan.annualRate, loan.tenureMonths),
     remaining: loan.tenureMonths,
-    emisPaid: 0, interestPaid: 0, principalPaid: 0, prepaid: 0
+    rate: loan.annualRate,
+    emisPaid: 0, interestPaid: 0, principalPaid: 0, prepaid: 0, credited: 0, saved: 0,
+    anchorDate: loan.startDate,
+    anchorPaid: 0,
+    syncedAt: null
   };
   const payEmi = () => {
-    const step = emiStep(s, rate);
+    const step = emiStep(s);
     s.balance = step.balance;
     s.remaining = Math.max(0, s.remaining - 1);
     s.emisPaid += 1;
@@ -142,27 +194,41 @@ export function replay(loan: Pick<EmiLoan, 'principal' | 'annualRate' | 'tenureM
     if (s.balance === 0) s.remaining = 0;
   };
   for (let i = 0; i < (loan.emisPaidBefore || 0) && s.balance > 0; i++) payEmi();
+
   for (const e of loan.entries || []) {
-    if (s.balance <= 0) break;
-    if (e.kind === 'emi') payEmi();
-    else applyPrepayment(s, e.amount, e.mode || 'reduce_tenure', rate);
+    if (e.kind === 'sync') {
+      s.balance = round2(e.balance ?? 0);
+      s.rate = e.rate ?? s.rate;
+      s.emi = e.emi ?? s.emi;
+      s.remaining = e.remaining ?? s.remaining;
+      if (e.emisPaid !== undefined && e.emisPaid !== null) s.emisPaid = e.emisPaid;
+      if (e.interestPaid !== undefined && e.interestPaid !== null) s.interestPaid = round2(e.interestPaid);
+      s.principalPaid = round2(Math.max(0, loan.principal - s.balance));
+      if (e.nextDue) {
+        s.anchorDate = e.nextDue;
+        s.anchorPaid = s.emisPaid;
+      }
+      s.syncedAt = e.date;
+      if (s.balance <= 0) { s.balance = 0; s.remaining = 0; }
+      continue;
+    }
+    if (s.balance <= 0) continue;
+
+    if (e.kind === 'emi') {
+      payEmi();
+    } else if (e.kind === 'prepayment' || e.kind === 'credit') {
+      const before = futureInterest(s);
+      const paid = applyReduction(s, e.amount || 0, (e.mode as PrepayMode) || 'reduce_tenure');
+      s.saved = round2(s.saved + Math.max(0, before - futureInterest(s)));
+      if (e.kind === 'prepayment') s.prepaid = round2(s.prepaid + paid);
+      else s.credited = round2(s.credited + paid);
+    } else if (e.kind === 'rate') {
+      s.rate = e.rate ?? s.rate;
+      if (e.mode === 'keep_tenure') s.emi = emiFor(s.balance, s.rate, s.remaining);
+      else s.remaining = monthsFor(s.balance, s.emi, s.rate);
+    }
   }
   return s;
-}
-
-function applyPrepayment(s: LoanState, amount: number, mode: PrepayMode, rate: number): void {
-  const pay = Math.min(amount, s.balance);
-  s.balance = round2(s.balance - pay);
-  s.principalPaid = round2(s.principalPaid + pay);
-  s.prepaid = round2(s.prepaid + pay);
-  if (s.balance <= 0) {
-    s.balance = 0;
-    s.remaining = 0;
-  } else if (mode === 'reduce_emi') {
-    s.emi = emiFor(s.balance, rate, s.remaining);
-  } else {
-    s.remaining = monthsFor(s.balance, s.emi, rate);
-  }
 }
 
 /** UTC month arithmetic on calendar dates (keeps the EMI day; clamps 31st -> 30th etc.). */
@@ -176,12 +242,12 @@ export function addMonths(date: Date | string, months: number): Date {
 }
 
 /** The remaining EMIs from a state, month by month. */
-export function futureSchedule(state: LoanState, annualRate: number, firstDate: Date | null): ScheduleRow[] {
+export function futureSchedule(state: LoanState, firstDate: Date | null): ScheduleRow[] {
   const rows: ScheduleRow[] = [];
-  const s = { balance: state.balance, emi: state.emi, remaining: state.remaining };
+  const s = { balance: state.balance, emi: state.emi, remaining: state.remaining, rate: state.rate };
   let n = 0;
   while (s.balance > 0 && n < 600) {
-    const step = emiStep(s, annualRate);
+    const step = emiStep(s);
     s.balance = step.balance;
     s.remaining = Math.max(0, s.remaining - 1);
     rows.push({
@@ -210,46 +276,46 @@ export function yearly(rows: ScheduleRow[]): YearRow[] {
   return [...map.values()];
 }
 
+export function nextDueDate(state: LoanState): Date {
+  return addMonths(state.anchorDate, state.emisPaid - state.anchorPaid);
+}
+
 export function summarizeLoan(loan: EmiLoan, today: Date = new Date()): LoanSummary {
   const state = replay(loan);
   const closed = state.balance <= 0;
-  const nextDue = closed ? null : addMonths(loan.startDate, state.emisPaid);
-  const rows = closed ? [] : futureSchedule(state, loan.annualRate, nextDue);
-  const futureInterest = round2(rows.reduce((s, r) => s + r.interest, 0));
-
-  const plan = replay({ ...loan, emisPaidBefore: 0, entries: [] });
-  const planRows = futureSchedule(plan, loan.annualRate, null);
-  const plannedInterest = round2(planRows.reduce((s, r) => s + r.interest, 0));
-
+  const nextDue = closed ? null : nextDueDate(state);
+  const rows = closed ? [] : futureSchedule(state, nextDue);
   const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
   const overdueBy = nextDue ? Math.max(0, Math.floor((todayUtc - nextDue.getTime()) / 86_400_000)) : 0;
+  const first = rows[0];
 
   return {
     state,
     closed,
-    nextEmi: closed ? 0 : emiStep(state, loan.annualRate).payment,
+    nextEmi: first ? first.payment : 0,
+    nextInterest: first ? first.interest : 0,
+    nextPrincipal: first ? first.principal : 0,
     nextDue,
     overdueBy,
     endDate: rows.length ? rows[rows.length - 1].date : null,
     totalMonths: state.emisPaid + rows.length,
-    futureInterest,
-    plannedInterest,
-    interestSaved: round2(Math.max(0, plannedInterest - state.interestPaid - futureInterest)),
+    futureInterest: round2(rows.reduce((s, r) => s + r.interest, 0)),
+    interestSaved: state.saved,
     repaidPercent: loan.principal > 0 ? Math.min(100, round2((state.principalPaid / loan.principal) * 100)) : 0
   };
 }
 
-/** What a prepayment would do, for both choices. */
+/** What a prepayment (or subsidy credit) would do, for both choices. */
 export function previewPrepayment(loan: EmiLoan, amount: number): PrepayOutcome[] {
   const now = replay(loan);
-  const nextDue = addMonths(loan.startDate, now.emisPaid);
-  const baseRows = futureSchedule(now, loan.annualRate, nextDue);
+  const nextDue = nextDueDate(now);
+  const baseRows = futureSchedule(now, nextDue);
   const baseInterest = baseRows.reduce((s, r) => s + r.interest, 0);
 
   return (['reduce_tenure', 'reduce_emi'] as PrepayMode[]).map(mode => {
     const s = { ...now };
-    applyPrepayment(s, amount, mode, loan.annualRate);
-    const rows = futureSchedule(s, loan.annualRate, nextDue);
+    applyReduction(s, amount, mode);
+    const rows = futureSchedule(s, nextDue);
     const interest = rows.reduce((sum, r) => sum + r.interest, 0);
     return {
       mode,
@@ -262,6 +328,31 @@ export function previewPrepayment(loan: EmiLoan, amount: number): PrepayOutcome[
       endDate: rows.length ? rows[rows.length - 1].date : null
     };
   });
+}
+
+/** What a floating-rate change does: either the tenure or the EMI moves. */
+export function previewRateChange(loan: EmiLoan, newRate: number): { mode: RateMode; emi: number; remaining: number; endDate: Date | null; possible: boolean }[] {
+  const now = replay(loan);
+  const nextDue = nextDueDate(now);
+  return (['keep_emi', 'keep_tenure'] as RateMode[]).map(mode => {
+    const s = { ...now, rate: newRate };
+    if (mode === 'keep_tenure') s.emi = emiFor(s.balance, newRate, s.remaining);
+    else s.remaining = monthsFor(s.balance, s.emi, newRate);
+    const possible = Number.isFinite(s.remaining);
+    const rows = possible ? futureSchedule(s, nextDue) : [];
+    return { mode, emi: s.emi, remaining: rows.length, endDate: rows.length ? rows[rows.length - 1].date : null, possible };
+  });
+}
+
+/** Fills in EMI or EMIs-left for a bank sync (same rules as the server). */
+export function resolveSync(balance: number, rate: number, emi: number | null, remaining: number | null, currentEmi: number): { emi: number; remaining: number } | null {
+  if (balance <= 0) return { emi: 0, remaining: 0 };
+  let e = emi, n = remaining;
+  if (e === null && n === null) e = currentEmi;
+  if (e === null) e = emiFor(balance, rate, n!);
+  if (n === null) n = monthsFor(balance, e, rate);
+  if (!Number.isFinite(n) || n < 1) return null;
+  return { emi: e, remaining: n };
 }
 
 /** Whole months between the first EMI date and today (to pre-fill "EMIs already paid"). */

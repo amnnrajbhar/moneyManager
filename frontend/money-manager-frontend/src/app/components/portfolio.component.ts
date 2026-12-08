@@ -1,4 +1,6 @@
 import { Component, OnInit } from '@angular/core';
+import { I18nService } from '../services/i18n.service';
+import { I18N_PIPES } from '../services/i18n.pipes';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -18,13 +20,13 @@ Chart.register(...registerables);
 @Component({
   selector: 'app-portfolio',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, BaseChartDirective],
+  imports: [CommonModule, FormsModule, RouterModule, BaseChartDirective, ...I18N_PIPES],
   template: `
     <div class="min-h-screen" style="padding-bottom: var(--tabbar-space)">
       <!-- Responsive Navigation -->
       <header class="max-w-7xl mx-auto px-4 lg:px-6 pt-6 animate-pop">
-        <p class="caption font-medium">Your investments</p>
-        <h1 class="large-title">Invest</h1>
+        <p class="caption font-medium">{{ 'Your investments' | t }}</p>
+        <h1 class="large-title">{{ 'Invest' | t }}</h1>
       </header>
 
       <!-- Main Content - Responsive Container -->
@@ -35,7 +37,7 @@ Chart.register(...registerables);
           <div class="glass p-4 sm:p-6">
             <div class="flex items-center justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs sm:text-sm font-medium text-gray-600 mb-1">Total Investment</p>
+                <p class="text-xs sm:text-sm font-medium text-gray-600 mb-1">{{ 'Total Investment' | t }}</p>
                 <p class="text-lg sm:text-xl lg:text-2xl font-bold text-blue-600 truncate">
                   <i class="fas fa-indian-rupee-sign mr-1 sm:mr-2"></i>{{ formatIndianCurrency(totalInvestment) }}
                 </p>
@@ -50,7 +52,7 @@ Chart.register(...registerables);
           <div class="glass p-4 sm:p-6">
             <div class="flex items-center justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs sm:text-sm font-medium text-gray-600 mb-1">Current Value</p>
+                <p class="text-xs sm:text-sm font-medium text-gray-600 mb-1">{{ 'Current Value' | t }}</p>
                 <p class="text-lg sm:text-xl lg:text-2xl font-bold text-green-600 truncate">
                   <i class="fas fa-indian-rupee-sign mr-1 sm:mr-2"></i>{{ formatIndianCurrency(currentValue) }}
                 </p>
@@ -70,7 +72,7 @@ Chart.register(...registerables);
                   {{ profitLoss >= 0 ? '+' : '-' }}<i class="fas fa-indian-rupee-sign mr-1"></i>{{ formatIndianCurrency(Math.abs(profitLoss)) }}
                 </p>
                 <p *ngIf="profitPercent !== null" class="text-xs sm:text-sm font-medium" [class]="profitLoss >= 0 ? 'text-green-600' : 'text-red-600'">
-                  {{ profitLoss >= 0 ? '+' : '' }}{{ profitPercent }}%
+                  {{ profitLoss >= 0 ? '+' : '' }}{{ profitPercent | num }}%
                 </p>
               </div>
               <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl flex items-center justify-center flex-shrink-0 ml-3" [class]="profitLoss >= 0 ? 'bg-green-500' : 'bg-red-500'">
@@ -82,7 +84,7 @@ Chart.register(...registerables);
 
         <!-- Portfolio Chart - Responsive -->
         <div class="glass p-4 sm:p-6 mb-4 sm:mb-6 lg:mb-8">
-          <h3 class="text-base sm:text-lg font-semibold text-gray-900 mb-4">Portfolio Allocation</h3>
+          <h3 class="text-base sm:text-lg font-semibold text-gray-900 mb-4">{{ 'Portfolio Allocation' | t }}</h3>
           <div class="h-48 sm:h-56 lg:h-64">
             <canvas baseChart
               [data]="portfolioChartData"
@@ -99,7 +101,7 @@ Chart.register(...registerables);
             class="group relative px-6 sm:px-8 py-3 sm:py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-semibold rounded-xl sm:rounded-2xl hover:shadow-xl hover:shadow-blue-500/25 transition-all duration-300 hover:-translate-y-1 flex items-center space-x-2 sm:space-x-3"
           >
             <i class="fas fa-plus group-hover:rotate-90 transition-transform duration-300 text-sm sm:text-base"></i>
-            <span class="text-sm sm:text-base">Add Investment</span>
+            <span class="text-sm sm:text-base">{{ 'Add Investment' | t }}</span>
           </button>
         </div>
 
@@ -107,7 +109,7 @@ Chart.register(...registerables);
         <div *ngIf="staleCount > 0" class="mb-4 flex items-start gap-3 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800">
           <i class="fas fa-clock mt-0.5"></i>
           <p>
-            <span class="font-semibold">{{ staleCount }} {{ staleCount === 1 ? 'price is' : 'prices are' }} older than {{ staleDays }} days.</span>
+            <span class="font-semibold">{{ i18n.plural(staleCount, '{n} price is older than {d} days.', '{n} prices are older than {d} days.', { d: i18n.num(staleDays, 0) }) }}</span>
             Update them so your portfolio value and net worth stay accurate.
           </p>
         </div>
@@ -115,7 +117,7 @@ Chart.register(...registerables);
         <!-- Portfolio List - Responsive -->
         <div class="glass overflow-hidden">
           <div class="px-4 sm:px-6 py-3 sm:py-4 border-b border-gray-200/50">
-            <h3 class="text-base sm:text-lg font-semibold text-gray-900">My Investments</h3>
+            <h3 class="text-base sm:text-lg font-semibold text-gray-900">{{ 'My Investments' | t }}</h3>
           </div>
           
           <!-- Investment Items - Responsive List -->
@@ -128,9 +130,9 @@ Chart.register(...registerables);
                   </div>
                   <div class="flex-1 min-w-0">
                     <h4 class="text-sm sm:text-base font-semibold text-gray-900 truncate">{{ item.name }}</h4>
-                    <p class="text-xs sm:text-sm text-gray-500">{{ item.type.replace('_', ' ') | titlecase }} • {{ item.quantity }} units</p>
+                    <p class="text-xs sm:text-sm text-gray-500">{{ typeLabel(item.type) | t }} • {{ '{n} units' | t:{ n: i18n.num(item.quantity, 4) } }}</p>
                     <p class="text-xs text-gray-500">
-                      Bought ₹{{ formatIndianCurrency(item.buyPrice) }} → Now ₹{{ formatIndianCurrency(item.currentPrice) }}
+                      {{ 'Bought ₹{a} → Now ₹{b}' | t:{ a: formatIndianCurrency(item.buyPrice), b: formatIndianCurrency(item.currentPrice) } }}
                     </p>
                     <p class="text-xs" [class]="isStale(item) ? 'text-orange-600 font-medium' : 'text-gray-400'">
                       <i class="fas fa-clock mr-1"></i>{{ priceAgeLabel(item) }}
@@ -143,7 +145,7 @@ Chart.register(...registerables);
                   </div>
                   <div class="text-xs sm:text-sm" [class]="stats(item).profit >= 0 ? 'text-green-600' : 'text-red-600'">
                     {{ stats(item).profit >= 0 ? '+' : '-' }}{{ formatIndianCurrency(Math.abs(stats(item).profit)) }}
-                    <span *ngIf="stats(item).profitPercent !== null">({{ stats(item).profit >= 0 ? '+' : '' }}{{ stats(item).profitPercent }}%)</span>
+                    <span *ngIf="stats(item).profitPercent !== null">({{ stats(item).profit >= 0 ? '+' : '' }}{{ stats(item).profitPercent | num }}%)</span>
                   </div>
                   <div class="flex justify-end gap-3 mt-1">
                     <button (click)="startPriceEdit(item)" class="text-xs text-green-600 hover:text-green-800 font-medium transition-colors duration-200">
@@ -162,7 +164,7 @@ Chart.register(...registerables);
               <!-- Inline price update -->
               <form *ngIf="editingPriceId === item._id" (ngSubmit)="savePrice(item)"
                     class="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-green-50 border border-green-200 p-3">
-                <label [for]="'price-' + item._id" class="text-xs font-medium text-gray-700">Current price per unit (₹)</label>
+                <label [for]="'price-' + item._id" class="text-xs font-medium text-gray-700">{{ 'Current price per unit (₹)' | t }}</label>
                 <input
                   [id]="'price-' + item._id"
                   name="price"
@@ -184,7 +186,7 @@ Chart.register(...registerables);
                   </button>
                   <button type="submit" [disabled]="savingPrice || previewValue(item) === null"
                           class="px-3 py-1.5 text-xs rounded-lg bg-green-600 text-white hover:bg-green-700 disabled:opacity-50">
-                    {{ savingPrice ? 'Saving...' : 'Save' }}
+                    {{ (savingPrice ? 'Saving…' : 'Save') | t }}
                   </button>
                 </div>
               </form>
@@ -196,8 +198,8 @@ Chart.register(...registerables);
             <div class="w-12 h-12 sm:w-16 sm:h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3 sm:mb-4">
               <i class="fas fa-chart-pie text-gray-400 text-lg sm:text-2xl"></i>
             </div>
-            <h3 class="text-base sm:text-lg font-medium text-gray-900 mb-2">No investments yet</h3>
-            <p class="text-sm text-gray-500 mb-3 sm:mb-4">Start building your portfolio by adding your first investment!</p>
+            <h3 class="text-base sm:text-lg font-medium text-gray-900 mb-2">{{ 'No investments yet' | t }}</h3>
+            <p class="text-sm text-gray-500 mb-3 sm:mb-4">{{ 'Start building your portfolio by adding your first investment!' | t }}</p>
             <button
               (click)="openAddPortfolioModal()"
               class="inline-flex items-center px-3 sm:px-4 py-2 bg-blue-600 text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors duration-200"
@@ -248,7 +250,8 @@ export class PortfolioComponent implements OnInit {
     private dialog: MatDialog,
     private portfolioService: PortfolioService,
     private toastService: ToastService,
-    private seoService: SeoService
+    private seoService: SeoService,
+    public i18n: I18nService
   ) {}
 
   ngOnInit(): void {
@@ -290,10 +293,10 @@ export class PortfolioComponent implements OnInit {
 
   priceAgeLabel(item: Portfolio): string {
     const days = priceAgeDays(item);
-    if (days === null) return 'Price never updated';
-    if (days === 0) return 'Price updated today';
-    if (days === 1) return 'Price updated yesterday';
-    return `Price updated ${days} days ago`;
+    if (days === null) return this.i18n.t('Price never updated');
+    if (days === 0) return this.i18n.t('Price updated today');
+    if (days === 1) return this.i18n.t('Price updated yesterday');
+    return this.i18n.t('Price updated {n} days ago', { n: this.i18n.num(days, 0) });
   }
 
   trackById(_: number, item: Portfolio): string | undefined {
@@ -336,7 +339,7 @@ export class PortfolioComponent implements OnInit {
       error: (err) => {
         console.error('Error updating price:', err);
         this.savingPrice = false;
-        this.toastService.show(err.error?.message || 'Failed to update price');
+        this.toastService.show(err.error?.message || this.i18n.t('Failed to update price'));
       }
     });
   }
@@ -353,11 +356,11 @@ export class PortfolioComponent implements OnInit {
       this.portfolioService.updatePortfolioItem(item._id, result).subscribe({
         next: (updated) => {
           this.replaceItem(updated);
-          this.toastService.show('Investment updated');
+          this.toastService.show(this.i18n.t('Investment updated'));
         },
         error: (err) => {
           console.error('Error updating investment:', err);
-          this.toastService.show(err.error?.message || 'Failed to update investment');
+          this.toastService.show(err.error?.message || this.i18n.t('Failed to update investment'));
         }
       });
     });
@@ -378,7 +381,7 @@ export class PortfolioComponent implements OnInit {
 
     this.portfolioChartData = {
       ...this.portfolioChartData,
-      labels: Object.keys(typeData).map(type => type.replace('_', ' ').toUpperCase()),
+      labels: Object.keys(typeData).map(type => this.i18n.t(this.typeLabel(type))),
       datasets: [{
         ...this.portfolioChartData.datasets[0],
         data: Object.values(typeData)
@@ -408,11 +411,11 @@ export class PortfolioComponent implements OnInit {
         this.portfolioItems = [...this.portfolioItems, newItem];
         this.calculateTotals();
         this.updateChart();
-        this.toastService.show('Investment added successfully!');
+        this.toastService.show(this.i18n.t('Investment added'));
       },
       error: (err) => {
         console.error('Error adding portfolio item:', err);
-        this.toastService.show(err.error?.message || 'Failed to add investment');
+        this.toastService.show(err.error?.message || this.i18n.t('Failed to add investment'));
       }
     });
   }
@@ -440,23 +443,27 @@ export class PortfolioComponent implements OnInit {
   }
 
   deletePortfolioItem(id: string): void {
-    if (confirm('Are you sure you want to delete this investment?')) {
+    if (confirm(this.i18n.t('Delete this investment?'))) {
       this.portfolioService.deletePortfolioItem(id).subscribe({
         next: () => {
           this.portfolioItems = this.portfolioItems.filter(item => item._id !== id);
           this.calculateTotals();
           this.updateChart();
-          this.toastService.show('Investment deleted successfully!');
+          this.toastService.show(this.i18n.t('Investment deleted'));
         },
         error: (err) => {
           console.error('Error deleting portfolio item:', err);
-          this.toastService.show(err.error?.message || 'Failed to delete investment');
+          this.toastService.show(err.error?.message || this.i18n.t('Failed to delete investment'));
         }
       });
     }
   }
 
   formatIndianCurrency(amount: number): string {
-    return new Intl.NumberFormat('en-IN').format(amount);
+    return this.i18n.num(amount, 2);
+  }
+
+  typeLabel(type: string): string {
+    return ({ stocks: 'Stocks', mutual_funds: 'Mutual Funds', bonds: 'Bonds', crypto: 'Crypto', other: 'Other' } as Record<string, string>)[type] || 'Other';
   }
 }

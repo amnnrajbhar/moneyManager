@@ -1,4 +1,7 @@
 import { Component, OnInit } from '@angular/core';
+import { I18nService } from '../services/i18n.service';
+import { I18N_PIPES } from '../services/i18n.pipes';
+import { categoryMeta } from '../services/categories';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { BaseChartDirective } from 'ng2-charts';
@@ -11,13 +14,13 @@ Chart.register(...registerables);
 @Component({
   selector: 'app-advanced-chart',
   standalone: true,
-  imports: [CommonModule, RouterModule, BaseChartDirective],
+  imports: [CommonModule, RouterModule, BaseChartDirective, ...I18N_PIPES],
   template: `
     <div class="min-h-screen" style="padding-bottom: var(--tabbar-space)">
       <!-- Navigation -->
       <header class="max-w-7xl mx-auto px-4 lg:px-6 pt-6 animate-pop">
-        <p class="caption font-medium">Charts & trends</p>
-        <h1 class="large-title">Insights</h1>
+        <p class="caption font-medium">{{ 'Charts & trends' | t }}</p>
+        <h1 class="large-title">{{ 'Insights' | t }}</h1>
       </header>
 
       <div class="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
@@ -26,7 +29,7 @@ Chart.register(...registerables);
           <div class="glass p-6">
             <div class="flex items-center justify-between">
               <div>
-                <p class="text-sm font-medium text-gray-600 mb-1">Total Income</p>
+                <p class="text-sm font-medium text-gray-600 mb-1">{{ 'Total Income' | t }}</p>
                 <p class="text-2xl font-bold text-green-600">₹{{ formatIndianCurrency(totalIncome) }}</p>
               </div>
               <div class="w-12 h-12 bg-green-500 rounded-xl flex items-center justify-center">
@@ -40,7 +43,7 @@ Chart.register(...registerables);
           <div class="glass p-6">
             <div class="flex items-center justify-between">
               <div>
-                <p class="text-sm font-medium text-gray-600 mb-1">Total Expenses</p>
+                <p class="text-sm font-medium text-gray-600 mb-1">{{ 'Total Expenses' | t }}</p>
                 <p class="text-2xl font-bold text-red-600">₹{{ formatIndianCurrency(totalExpense) }}</p>
               </div>
               <div class="w-12 h-12 bg-red-500 rounded-xl flex items-center justify-center">
@@ -54,7 +57,7 @@ Chart.register(...registerables);
           <div class="glass p-6">
             <div class="flex items-center justify-between">
               <div>
-                <p class="text-sm font-medium text-gray-600 mb-1">Net Balance</p>
+                <p class="text-sm font-medium text-gray-600 mb-1">{{ 'Net Balance' | t }}</p>
                 <p class="text-2xl font-bold" [class]="netBalance >= 0 ? 'text-green-600' : 'text-red-600'">
                   ₹{{ formatIndianCurrency(Math.abs(netBalance)) }}
                 </p>
@@ -72,7 +75,7 @@ Chart.register(...registerables);
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
           <!-- Income vs Expense Chart -->
           <div class="glass p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">Income vs Expenses</h3>
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">{{ 'Income vs Expenses' | t }}</h3>
             <div class="h-64">
               <canvas baseChart
                 [data]="incomeExpenseData"
@@ -84,7 +87,7 @@ Chart.register(...registerables);
 
           <!-- Category Breakdown -->
           <div class="glass p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">Expense Categories</h3>
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">{{ 'Expense Categories' | t }}</h3>
             <div class="h-64">
               <canvas baseChart
                 [data]="categoryData"
@@ -97,10 +100,10 @@ Chart.register(...registerables);
           <!-- Spending Pattern -->
           <div class="glass p-6 lg:col-span-2">
             <div class="flex items-center justify-between mb-4">
-              <h3 class="text-lg font-semibold text-gray-900">Smart Insights</h3>
+              <h3 class="text-lg font-semibold text-gray-900">{{ 'Smart Insights' | t }}</h3>
               <div class="flex items-center space-x-2 text-sm text-gray-500">
                 <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                <span>Live Analysis</span>
+                <span>{{ 'Live Analysis' | t }}</span>
               </div>
             </div>
             
@@ -109,7 +112,7 @@ Chart.register(...registerables);
               <div class="bg-gradient-to-r from-blue-50 to-blue-100 rounded-xl p-4">
                 <div class="flex items-center justify-between">
                   <div>
-                    <p class="text-xs text-blue-600 font-medium">AVG DAILY SPEND</p>
+                    <p class="text-xs text-blue-600 font-medium">{{ 'AVG DAILY SPEND' | t }}</p>
                     <p class="text-lg font-bold text-blue-900"><i class="fas fa-indian-rupee-sign mr-1"></i>{{ formatIndianCurrency(avgDailySpend) }}</p>
                   </div>
                   <div class="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center">
@@ -123,8 +126,8 @@ Chart.register(...registerables);
               <div class="bg-gradient-to-r from-purple-50 to-purple-100 rounded-xl p-4">
                 <div class="flex items-center justify-between">
                   <div>
-                    <p class="text-xs text-purple-600 font-medium">TOP CATEGORY</p>
-                    <p class="text-lg font-bold text-purple-900">{{ topCategory }}</p>
+                    <p class="text-xs text-purple-600 font-medium">{{ 'TOP CATEGORY' | t }}</p>
+                    <p class="text-lg font-bold text-purple-900">{{ topCategoryLabel | t }}</p>
                   </div>
                   <div class="w-8 h-8 bg-purple-500 rounded-lg flex items-center justify-center">
                     <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
@@ -137,8 +140,8 @@ Chart.register(...registerables);
               <div class="bg-gradient-to-r from-green-50 to-green-100 rounded-xl p-4">
                 <div class="flex items-center justify-between">
                   <div>
-                    <p class="text-xs text-green-600 font-medium">SAVINGS RATE</p>
-                    <p class="text-lg font-bold text-green-900">{{ savingsRate }}%</p>
+                    <p class="text-xs text-green-600 font-medium">{{ 'SAVINGS RATE' | t }}</p>
+                    <p class="text-lg font-bold text-green-900">{{ savingsRate | num:1 }}%</p>
                   </div>
                   <div class="w-8 h-8 bg-green-500 rounded-lg flex items-center justify-center">
                     <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
@@ -151,7 +154,7 @@ Chart.register(...registerables);
             
             <!-- Interactive Spending Heatmap -->
             <div class="bg-gray-50 rounded-xl p-4">
-              <h4 class="text-sm font-semibold text-gray-700 mb-3">Weekly Spending Pattern</h4>
+              <h4 class="text-sm font-semibold text-gray-700 mb-3">{{ 'Weekly Spending Pattern' | t }}</h4>
               <div class="grid grid-cols-7 gap-2">
                 <div *ngFor="let day of weeklyPattern; let i = index" 
                      class="relative group cursor-pointer">
@@ -166,14 +169,14 @@ Chart.register(...registerables);
                 </div>
               </div>
               <div class="flex items-center justify-between mt-3 text-xs text-gray-500">
-                <span>Less</span>
+                <span>{{ 'Less' | t }}</span>
                 <div class="flex space-x-1">
                   <div class="w-3 h-3 bg-blue-100 rounded"></div>
                   <div class="w-3 h-3 bg-blue-300 rounded"></div>
                   <div class="w-3 h-3 bg-blue-500 rounded"></div>
                   <div class="w-3 h-3 bg-blue-700 rounded"></div>
                 </div>
-                <span>More</span>
+                <span>{{ 'More' | t }}</span>
               </div>
             </div>
           </div>
@@ -189,12 +192,16 @@ export class AdvancedChartComponent implements OnInit {
   netBalance = 0;
   avgDailySpend = 0;
   topCategory = 'N/A';
+
+  get topCategoryLabel(): string {
+    return this.topCategory === 'N/A' ? 'N/A' : categoryMeta(this.topCategory, 'expense').label;
+  }
   savingsRate = 0;
   weeklyPattern: { day: number; amount: number }[] = [];
   Math = Math;
 
   incomeExpenseData: ChartData<'doughnut'> = {
-    labels: ['Income', 'Expenses'],
+    labels: [this.i18n.t('Income'), this.i18n.t('Expenses')],
     datasets: [{
       data: [0, 0],
       backgroundColor: ['#10B981', '#EF4444'],
@@ -219,14 +226,14 @@ export class AdvancedChartComponent implements OnInit {
     labels: [],
     datasets: [
       {
-        label: 'Income',
+        label: this.i18n.t('Income'),
         data: [],
         borderColor: '#10B981',
         backgroundColor: 'rgba(16, 185, 129, 0.1)',
         tension: 0.4
       },
       {
-        label: 'Expenses',
+        label: this.i18n.t('Expenses'),
         data: [],
         borderColor: '#EF4444',
         backgroundColor: 'rgba(239, 68, 68, 0.1)',
@@ -273,7 +280,8 @@ export class AdvancedChartComponent implements OnInit {
   constructor(
     private transactionService: TransactionService,
     private router: Router,
-    private toastService: ToastService
+    private toastService: ToastService,
+    public i18n: I18nService
   ) {}
 
   ngOnInit(): void {
@@ -348,7 +356,7 @@ export class AdvancedChartComponent implements OnInit {
 
     this.categoryData = {
       ...this.categoryData,
-      labels: Object.keys(expenseCategories),
+      labels: Object.keys(expenseCategories).map(c => this.i18n.t(categoryMeta(c, 'expense').label)),
       datasets: [{
         ...this.categoryData.datasets[0],
         data: Object.values(expenseCategories)
@@ -373,7 +381,7 @@ export class AdvancedChartComponent implements OnInit {
 
     this.monthlyTrendData = {
       ...this.monthlyTrendData,
-      labels: sortedMonths,
+      labels: sortedMonths.map(m => this.i18n.date(new Date(m), 'my', false)),
       datasets: [
         {
           ...this.monthlyTrendData.datasets[0],
@@ -388,11 +396,11 @@ export class AdvancedChartComponent implements OnInit {
   }
 
   formatIndianCurrency(amount: number): string {
-    return new Intl.NumberFormat('en-IN').format(amount);
+    return this.i18n.num(amount, 2);
   }
 
   getDayName(dayIndex: number): string {
-    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => this.i18n.t(d));
     return days[dayIndex];
   }
 

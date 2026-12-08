@@ -6,6 +6,8 @@ import { ToastComponent } from './components/toast.component';
 import { TabBarComponent } from './components/tab-bar.component';
 import { QuickAddSheetComponent } from './components/quick-add-sheet.component';
 import { QuickAddService } from './services/quick-add.service';
+import { ThemeService } from './services/theme.service';
+import { I18nService } from './services/i18n.service';
 
 /** Pages that show the tab bar and can open Quick Add. */
 const APP_PAGES = ['/dashboard', '/loans', '/emi-loans', '/portfolio', '/advanced-chart'];
@@ -27,7 +29,8 @@ export class AppComponent {
   title = 'Money Manager';
   inApp = false;
 
-  constructor(router: Router, private quickAdd: QuickAddService) {
+  constructor(router: Router, private quickAdd: QuickAddService, theme: ThemeService, i18n: I18nService) {
+    // theme + language services start here so they apply on every page
     router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd)).subscribe(e => {
       const path = e.urlAfterRedirects.split(/[?#]/)[0];
       this.inApp = APP_PAGES.some(p => path === p || path.startsWith(p + '/'));

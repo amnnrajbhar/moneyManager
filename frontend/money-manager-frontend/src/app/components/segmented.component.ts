@@ -20,7 +20,7 @@ export interface SegmentOption<T extends string = string> {
                    transition-transform duration-500 ease-spring"
             [style.width]="'calc((100% - 0.5rem) / ' + options.length + ')'"
             [style.transform]="'translateX(' + selectedIndex * 100 + '%)'"
-            [style.background]="pillColor || '#fff'"
+            [style.background]="pillColor"
             aria-hidden="true"></span>
       <button *ngFor="let o of options" type="button"
               class="relative z-[1] py-2 px-1 text-[13px] font-semibold rounded-xl transition-colors duration-300

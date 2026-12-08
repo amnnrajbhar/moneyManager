@@ -15,6 +15,8 @@ import {
 import { avatarColor, initials } from '../services/categories';
 import { SegmentedComponent, SegmentOption } from './segmented.component';
 import { CountUpDirective } from './count-up.directive';
+import { I18nService } from '../services/i18n.service';
+import { I18N_PIPES } from '../services/i18n.pipes';
 
 type Filter = 'active' | 'owesMe' | 'iOwe' | 'settled';
 
@@ -41,17 +43,17 @@ const OVERDUE_DAYS = 30;
 @Component({
   selector: 'app-loans',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, SegmentedComponent, CountUpDirective],
+  imports: [CommonModule, FormsModule, RouterLink, SegmentedComponent, CountUpDirective, ...I18N_PIPES],
   template: `
     <main class="page page-narrow">
       <!-- Header -->
       <header class="flex items-end justify-between mb-5 animate-pop">
         <div>
-          <a routerLink="/emi-loans" class="text-sm font-medium text-blue-600">Bank loans &amp; EMIs <i class="fas fa-chevron-right text-[10px]"></i></a>
-          <h1 class="large-title">Loans</h1>
+          <a routerLink="/emi-loans" class="text-sm font-medium text-blue-600">{{ 'Bank loans & EMIs' | t }} <i class="fas fa-chevron-right text-[10px]"></i></a>
+          <h1 class="large-title">{{ 'Loans' | t }}</h1>
         </div>
         <div class="flex gap-2">
-          <button class="icon-btn" (click)="quickAdd.open({ kind: 'lent' })" aria-label="New loan" title="New loan">
+          <button class="icon-btn" (click)="quickAdd.open({ kind: 'lent' })" [attr.aria-label]="'New loan' | t" [title]="'New loan' | t">
             <i class="fas fa-plus"></i>
           </button>
         </div>
@@ -65,9 +67,9 @@ const OVERDUE_DAYS = 30;
           <span class="icon-tile mb-3" style="background: rgba(52,199,89,.16); color: var(--text-green)">
             <i class="fas fa-arrow-down-long text-base"></i>
           </span>
-          <p class="caption">Owed to you</p>
+          <p class="caption">{{ 'Owed to you' | t }}</p>
           <p class="money text-[26px] font-bold text-pos leading-tight">₹<span [countUp]="totals.owedToYou"></span></p>
-          <p class="footnote mt-1">{{ countOwesMe }} {{ countOwesMe === 1 ? 'person' : 'people' }}</p>
+          <p class="footnote mt-1">{{ i18n.plural(countOwesMe, '{n} person', '{n} people') }}</p>
         </button>
         <button class="glass p-4 text-left transition-all duration-300 ease-spring hover:-translate-y-0.5 active:scale-[0.97]"
                 [class.ring-2]="filter === 'iOwe'" [class.ring-red-400]="filter === 'iOwe'"
@@ -75,26 +77,26 @@ const OVERDUE_DAYS = 30;
           <span class="icon-tile mb-3" style="background: rgba(255,59,48,.13); color: var(--text-red)">
             <i class="fas fa-arrow-up-long text-base"></i>
           </span>
-          <p class="caption">You owe</p>
+          <p class="caption">{{ 'You owe' | t }}</p>
           <p class="money text-[26px] font-bold text-neg leading-tight">₹<span [countUp]="totals.youOwe"></span></p>
-          <p class="footnote mt-1">{{ countIOwe }} {{ countIOwe === 1 ? 'person' : 'people' }}</p>
+          <p class="footnote mt-1">{{ i18n.plural(countIOwe, '{n} person', '{n} people') }}</p>
         </button>
       </section>
 
       <div *ngIf="totals.owedToYou > 0 || totals.youOwe > 0" class="glass px-4 py-3 mb-5 flex items-center justify-between animate-pop" style="animation-delay: 80ms">
-        <span class="caption">Net position</span>
+        <span class="caption">{{ 'Net position' | t }}</span>
         <span class="money font-semibold" [class]="netAll >= 0 ? 'text-pos' : 'text-neg'">
           {{ netAll >= 0 ? '+' : '−' }}₹{{ fmt(Math.abs(netAll)) }}
-          <span class="caption font-normal">{{ netAll >= 0 ? 'in your favour' : 'you owe overall' }}</span>
+          <span class="caption font-normal">{{ (netAll >= 0 ? 'in your favour' : 'you owe overall') | t }}</span>
         </span>
       </div>
 
       <!-- Filter + search -->
       <app-segmented class="block mb-3" [options]="filters" [value]="filter" (valueChange)="filter = $event"
-                     label="Filter loans"></app-segmented>
+                     [label]="'Filter loans' | t"></app-segmented>
       <div class="search mb-4">
         <i class="fas fa-magnifying-glass"></i>
-        <input class="field" [(ngModel)]="query" placeholder="Search people" aria-label="Search people" />
+        <input class="field" [(ngModel)]="query" [placeholder]="'Search people' | t" [attr.aria-label]="'Search people' | t" />
       </div>
 
       <!-- Loading skeleton -->
@@ -116,52 +118,52 @@ const OVERDUE_DAYS = 30;
             <!-- avatar with repaid ring -->
             <span class="rounded-full p-[3px] flex-none"
                   [style.background]="'conic-gradient(var(--ios-green) ' + p.repaidPercent + '%, var(--fill-2) 0)'"
-                  [attr.title]="p.repaidPercent + '% paid back'">
+                  [attr.title]="'{p}% paid back' | t:{ p: fmt(p.repaidPercent) }">
               <span class="avatar border-2 border-white" [style.background]="color(p.name)">{{ initialsOf(p.name) }}</span>
             </span>
             <span class="flex-1 min-w-0">
               <span class="flex items-center gap-1.5 min-w-0">
                 <span class="font-semibold truncate">{{ p.name }}</span>
                 <span *ngIf="p.openDays !== null && p.openDays >= overdueDays" class="badge badge-orange flex-none"
-                      [title]="'Open for ' + p.openDays + ' days'">
+                      [title]="'Open for {n} days' | t:{ n: fmt(p.openDays) }">
                   <i class="fas fa-clock text-[9px]"></i>{{ daysLabel(p.openDays) }}
                 </span>
               </span>
               <span class="block caption truncate">
-                {{ p.relation }} · {{ p.loans.length }} {{ p.loans.length === 1 ? 'loan' : 'loans' }}
+                {{ p.relation | t }} · {{ i18n.plural(p.loans.length, '{n} loan', '{n} loans') }}
               </span>
             </span>
             <span class="text-right flex-none">
               <span class="block money font-semibold" [class]="p.net > 0 ? 'text-pos' : (p.net < 0 ? 'text-neg' : 'text-muted')">
                 ₹{{ fmt(Math.abs(p.net)) }}
               </span>
-              <span class="block footnote">{{ p.net > 0 ? 'owes you' : (p.net < 0 ? 'you owe' : 'settled') }}</span>
+              <span class="block footnote">{{ (p.net > 0 ? 'owes you' : (p.net < 0 ? 'you owe' : 'settled')) | t }}</span>
             </span>
             <i class="fas fa-chevron-right text-xs transition-transform" style="color: var(--label-3)"
                [style.transform]="expanded === p.key ? 'rotate(90deg)' : 'none'"></i>
           </button>
 
           <!-- Detail -->
-          <div *ngIf="expanded === p.key" class="px-4 pb-4 pt-1 animate-pop" style="background: rgba(255,255,255,.35)">
+          <div *ngIf="expanded === p.key" class="px-4 pb-4 pt-1 animate-pop bg-white/40" >
             <!-- Quick actions -->
             <div class="grid grid-cols-4 gap-2 mb-3">
-              <button class="flex flex-col items-center gap-1 py-2 rounded-2xl" style="background: rgba(255,255,255,.7)"
+              <button class="flex flex-col items-center gap-1 py-2 rounded-2xl bg-white/70"
                       [disabled]="!(p.mobile && p.net > 0)" [class.opacity-40]="!(p.mobile && p.net > 0)"
-                      (click)="remind(p)" title="Send WhatsApp reminder">
-                <i class="fab fa-whatsapp text-lg" style="color: #25d366"></i><span class="text-[11px] font-medium">Remind</span>
+                      (click)="remind(p)" [title]="'Send WhatsApp reminder' | t">
+                <i class="fab fa-whatsapp text-lg" style="color: #25d366"></i><span class="text-[11px] font-medium">{{ 'Remind' | t }}</span>
               </button>
-              <a class="flex flex-col items-center gap-1 py-2 rounded-2xl" style="background: rgba(255,255,255,.7)"
+              <a class="flex flex-col items-center gap-1 py-2 rounded-2xl bg-white/70"
                  [attr.href]="p.mobile ? 'tel:' + p.mobile : null" [class.opacity-40]="!p.mobile"
-                 [attr.aria-disabled]="!p.mobile" title="Call">
-                <i class="fas fa-phone text-lg" style="color: var(--ios-green)"></i><span class="text-[11px] font-medium">Call</span>
+                 [attr.aria-disabled]="!p.mobile" [title]="'Call' | t">
+                <i class="fas fa-phone text-lg" style="color: var(--ios-green)"></i><span class="text-[11px] font-medium">{{ 'Call' | t }}</span>
               </a>
-              <button class="flex flex-col items-center gap-1 py-2 rounded-2xl" style="background: rgba(255,255,255,.7)"
+              <button class="flex flex-col items-center gap-1 py-2 rounded-2xl bg-white/70"
                       (click)="newLoan(p, 'lent')" [disabled]="!p.personId" [class.opacity-40]="!p.personId">
-                <i class="fas fa-arrow-up-long text-lg" style="color: var(--ios-orange)"></i><span class="text-[11px] font-medium">Lend</span>
+                <i class="fas fa-arrow-up-long text-lg" style="color: var(--ios-orange)"></i><span class="text-[11px] font-medium">{{ 'Lend' | t }}</span>
               </button>
-              <button class="flex flex-col items-center gap-1 py-2 rounded-2xl" style="background: rgba(255,255,255,.7)"
+              <button class="flex flex-col items-center gap-1 py-2 rounded-2xl bg-white/70"
                       (click)="newLoan(p, 'borrowed')" [disabled]="!p.personId" [class.opacity-40]="!p.personId">
-                <i class="fas fa-arrow-down-long text-lg" style="color: var(--ios-blue)"></i><span class="text-[11px] font-medium">Borrow</span>
+                <i class="fas fa-arrow-down-long text-lg" style="color: var(--ios-blue)"></i><span class="text-[11px] font-medium">{{ 'Borrow' | t }}</span>
               </button>
             </div>
 
@@ -171,28 +173,28 @@ const OVERDUE_DAYS = 30;
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
                     <p class="font-semibold text-[15px]">
-                      {{ isLent(t) ? 'You lent' : 'You borrowed' }}
+                      {{ (isLent(t) ? 'You lent' : 'You borrowed') | t }}
                       <span class="badge ml-1" [class]="badgeClass(t)">{{ statusLabel(t) }}</span>
                     </p>
-                    <p class="caption">{{ t.date | date:'d MMM y' }}<span *ngIf="t.note"> · {{ t.note }}</span></p>
+                    <p class="caption">{{ t.date | dt:'dmy' }}<span *ngIf="t.note"> · {{ t.note }}</span></p>
                   </div>
                   <div class="text-right flex-none">
                     <p class="money font-semibold" [class]="isLent(t) ? 'text-pos' : 'text-neg'">₹{{ fmt(t.amount) }}</p>
-                    <button class="btn-plain text-xs" style="color: var(--ios-blue)" (click)="quickAdd.edit(t)">Edit</button>
+                    <button class="btn-plain text-xs" style="color: var(--ios-blue)" (click)="quickAdd.edit(t)">{{ 'Edit' | t }}</button>
                   </div>
                 </div>
 
                 <ng-container *ngIf="status(t) !== 'pending'">
                   <div class="progress mt-2"><span [style.width.%]="progress(t)"></span></div>
-                  <p class="footnote mt-1">₹{{ fmt(repaid(t)) }} back · ₹{{ fmt(outstanding(t)) }} left</p>
+                  <p class="footnote mt-1">{{ '₹{a} back · ₹{b} left' | t:{ a: fmt(repaid(t)), b: fmt(outstanding(t)) } }}</p>
                 </ng-container>
 
                 <ul *ngIf="repayments(t).length" class="mt-2 space-y-1">
                   <li *ngFor="let r of repayments(t)" class="flex items-center justify-between text-xs text-muted">
                     <span><i class="fas fa-rotate-left mr-1" style="color: var(--label-3)"></i>
-                      ₹{{ fmt(r.amount) }} · {{ r.day | date:'d MMM' }}<span *ngIf="r.note"> · {{ r.note }}</span></span>
+                      ₹{{ fmt(r.amount) }} · {{ r.day | dt:'dm' }}<span *ngIf="r.note"> · {{ r.note }}</span></span>
                     <button *ngIf="r._id" class="px-2" style="color: var(--text-red)" [disabled]="busyId === t._id"
-                            (click)="removeRepayment(t, r._id)" aria-label="Remove repayment">
+                            (click)="removeRepayment(t, r._id)" [attr.aria-label]="'Remove repayment' | t">
                       <i class="fas fa-xmark"></i>
                     </button>
                   </li>
@@ -200,9 +202,9 @@ const OVERDUE_DAYS = 30;
 
                 <!-- Actions -->
                 <div *ngIf="outstanding(t) > 0 && repayFormId !== t._id" class="flex gap-2 mt-3">
-                  <button class="btn btn-tinted btn-sm flex-1" (click)="openRepay(t)">Record repayment</button>
+                  <button class="btn btn-tinted btn-sm flex-1" (click)="openRepay(t)">{{ 'Record repayment' | t }}</button>
                   <button class="btn btn-tinted-green btn-sm flex-1" [disabled]="busyId === t._id" (click)="payAll(t)">
-                    {{ isLent(t) ? 'Got all back' : 'Paid all back' }}
+                    {{ (isLent(t) ? 'Got all back' : 'Paid all back') | t }}
                   </button>
                 </div>
 
@@ -213,13 +215,13 @@ const OVERDUE_DAYS = 30;
                             [attr.aria-pressed]="repayAmount === q.value">{{ q.label }}</button>
                   </div>
                   <input class="field" name="amount" type="number" step="0.01" min="0.01" inputmode="decimal"
-                         [(ngModel)]="repayAmount" [attr.aria-label]="'Amount, max ₹' + fmt(outstanding(t))" />
-                  <input class="field" name="date" type="date" [(ngModel)]="repayDate" [max]="today" aria-label="Repayment date" />
-                  <input class="field col-span-2" name="note" maxlength="200" [(ngModel)]="repayNote" placeholder="Note (e.g. UPI)" />
+                         [(ngModel)]="repayAmount" [attr.aria-label]="'Amount, max ₹{n}' | t:{ n: fmt(outstanding(t)) }" />
+                  <input class="field" name="date" type="date" [(ngModel)]="repayDate" [max]="today" [attr.aria-label]="'Repayment date' | t" />
+                  <input class="field col-span-2" name="note" maxlength="200" [(ngModel)]="repayNote" [placeholder]="'Note (e.g. UPI)' | t" />
                   <p *ngIf="repayError" class="col-span-2 text-sm text-neg" role="alert">{{ repayError }}</p>
-                  <button type="button" class="btn btn-tinted btn-sm" (click)="repayFormId = null">Cancel</button>
+                  <button type="button" class="btn btn-tinted btn-sm" (click)="repayFormId = null">{{ 'Cancel' | t }}</button>
                   <button type="submit" class="btn btn-primary btn-sm" [disabled]="busyId === t._id">
-                    {{ busyId === t._id ? 'Saving…' : 'Save' }}
+                    {{ (busyId === t._id ? 'Saving…' : 'Save') | t }}
                   </button>
                 </form>
               </div>
@@ -228,10 +230,10 @@ const OVERDUE_DAYS = 30;
             <!-- Contact -->
             <div *ngIf="p.personId" class="flex justify-between mt-3">
               <button class="btn-plain btn btn-sm" (click)="editMobile(p)">
-                <i class="fas fa-pen text-xs"></i> {{ p.mobile ? 'Edit number' : 'Add number' }}
+                <i class="fas fa-pen text-xs"></i> {{ (p.mobile ? 'Edit number' : 'Add number') | t }}
               </button>
               <button class="btn-plain btn btn-sm" style="color: var(--text-red)" (click)="deletePerson(p)">
-                Delete contact
+                {{ 'Delete contact' | t }}
               </button>
             </div>
           </div>
@@ -244,21 +246,23 @@ const OVERDUE_DAYS = 30;
         <p class="font-semibold mb-1">{{ emptyTitle }}</p>
         <p class="caption mb-4">{{ emptyText }}</p>
         <button *ngIf="!query" class="btn btn-primary btn-sm" (click)="quickAdd.open({ kind: 'lent' })">
-          <i class="fas fa-plus"></i> Add a loan
+          <i class="fas fa-plus"></i> {{ 'Add a loan' | t }}
         </button>
       </div>
 
-      <p class="footnote text-center mt-6">The ring around each person shows how much has been paid back.</p>
+      <p class="footnote text-center mt-6">{{ 'The ring around each person shows how much has been paid back.' | t }}</p>
     </main>
   `
 })
 export class LoansComponent implements OnInit, OnDestroy {
-  readonly filters: SegmentOption<Filter>[] = [
-    { id: 'active', label: 'Active' },
-    { id: 'owesMe', label: 'Owe me' },
-    { id: 'iOwe', label: 'I owe' },
-    { id: 'settled', label: 'Settled' }
-  ];
+  get filters(): SegmentOption<Filter>[] {
+    return [
+      { id: 'active', label: this.i18n.t('Active') },
+      { id: 'owesMe', label: this.i18n.t('Owe me') },
+      { id: 'iOwe', label: this.i18n.t('I owe') },
+      { id: 'settled', label: this.i18n.t('Settled') }
+    ];
+  }
   readonly overdueDays = OVERDUE_DAYS;
   Math = Math;
 
@@ -285,7 +289,8 @@ export class LoansComponent implements OnInit, OnDestroy {
     private peopleService: PeopleService,
     private toast: ToastService,
     public quickAdd: QuickAddService,
-    private seo: SeoService
+    private seo: SeoService,
+    public i18n: I18nService
   ) {}
 
   ngOnInit(): void {
@@ -316,7 +321,7 @@ export class LoansComponent implements OnInit, OnDestroy {
       error: err => {
         console.error('Error loading loans:', err);
         this.loading = false;
-        this.toast.show('Could not load loans');
+        this.toast.show(this.i18n.t('Could not load loans'));
       }
     });
   }
@@ -339,7 +344,7 @@ export class LoansComponent implements OnInit, OnDestroy {
       return {
         key: g.personId || 'unknown',
         personId: g.personId,
-        name: person?.name || 'Unknown person',
+        name: person?.name || this.i18n.t('Unknown person'),
         relation: person?.relation || (g.personId ? 'Deleted contact' : 'No contact'),
         mobile: person?.mobile || '',
         owedToYou: g.owedToYou,
@@ -383,15 +388,15 @@ export class LoansComponent implements OnInit, OnDestroy {
   get countIOwe(): number { return this.people.filter(p => p.net < 0).length; }
 
   get emptyTitle(): string {
-    if (this.query) return 'No matches';
-    return { active: 'All clear', owesMe: 'Nobody owes you', iOwe: 'You owe nobody', settled: 'Nothing settled yet' }[this.filter];
+    if (this.query) return this.i18n.t('No matches');
+    return this.i18n.t({ active: 'All clear', owesMe: 'Nobody owes you', iOwe: 'You owe nobody', settled: 'Nothing settled yet' }[this.filter]);
   }
 
   get emptyText(): string {
-    if (this.query) return `No one called "${this.query}".`;
+    if (this.query) return this.i18n.t('No one called "{q}".', { q: this.query });
     return this.filter === 'settled'
-      ? 'Fully paid-back loans will show up here.'
-      : 'Record money you lend or borrow, and track it as it comes back.';
+      ? this.i18n.t('Fully paid-back loans will show up here.')
+      : this.i18n.t('Record money you lend or borrow, and track it as it comes back.');
   }
 
   toggle(key: string): void {
@@ -400,14 +405,14 @@ export class LoansComponent implements OnInit, OnDestroy {
   }
 
   trackByKey(_: number, p: PersonView): string { return p.key; }
-  fmt(n: number): string { return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(n); }
+  fmt(n: number): string { return this.i18n.num(n, 2); }
   color(name: string): string { return avatarColor(name); }
   initialsOf(name: string): string { return initials(name); }
 
   daysLabel(days: number): string {
     if (days === 0) return 'today';
-    if (days < 60) return `${days}d`;
-    return `${Math.round(days / 30)}mo`;
+    if (days < 60) return this.i18n.t('{n}d', { n: this.fmt(days) });
+    return this.i18n.t('{n}mo', { n: this.fmt(Math.round(days / 30)) });
   }
 
   isLent(t: Transaction): boolean { return loanDirection(t) === 'lent'; }
@@ -418,7 +423,7 @@ export class LoansComponent implements OnInit, OnDestroy {
   progress(t: Transaction): number { return t.amount > 0 ? Math.min(100, (repaidAmount(t) / t.amount) * 100) : 0; }
 
   statusLabel(t: Transaction): string {
-    return { pending: 'Pending', partial: 'Part paid', settled: 'Settled' }[loanStatus(t)];
+    return this.i18n.t({ pending: 'Pending', partial: 'Part paid', settled: 'Settled' }[loanStatus(t)]);
   }
 
   badgeClass(t: Transaction): string {
@@ -429,8 +434,8 @@ export class LoansComponent implements OnInit, OnDestroy {
   quickShares(t: Transaction): { label: string; value: number }[] {
     const left = outstandingAmount(t);
     const half = round2(left / 2);
-    const shares = [{ label: `All ₹${this.fmt(left)}`, value: left }];
-    if (half >= 1 && half !== left) shares.push({ label: `Half ₹${this.fmt(half)}`, value: half });
+    const shares = [{ label: this.i18n.t('All ₹{n}', { n: this.fmt(left) }), value: left }];
+    if (half >= 1 && half !== left) shares.push({ label: this.i18n.t('Half ₹{n}', { n: this.fmt(half) }), value: half });
     for (const v of [100, 500, 1000, 5000]) {
       if (v < left && v !== half) shares.push({ label: `₹${this.fmt(v)}`, value: v });
     }
@@ -454,9 +459,9 @@ export class LoansComponent implements OnInit, OnDestroy {
   saveRepay(t: Transaction): void {
     const amount = Number(this.repayAmount);
     const left = outstandingAmount(t);
-    if (!Number.isFinite(amount) || amount <= 0) { this.repayError = 'Enter an amount greater than 0'; return; }
-    if (amount > left) { this.repayError = `Only ₹${this.fmt(left)} is left`; return; }
-    if (!this.repayDate) { this.repayError = 'Choose a date'; return; }
+    if (!Number.isFinite(amount) || amount <= 0) { this.repayError = this.i18n.t('Enter an amount greater than 0'); return; }
+    if (amount > left) { this.repayError = this.i18n.t('Only ₹{n} is left', { n: this.fmt(left) }); return; }
+    if (!this.repayDate) { this.repayError = this.i18n.t('Choose a date'); return; }
     this.submit(t, { amount: round2(amount), date: this.repayDate, note: this.repayNote.trim() });
   }
 
@@ -471,29 +476,29 @@ export class LoansComponent implements OnInit, OnDestroy {
       next: updated => {
         this.busyId = null;
         this.repayFormId = null;
-        this.toast.show(outstandingAmount(updated) === 0 ? 'Fully paid back 🎉' : `₹${this.fmt(body.amount)} recorded`);
+        this.toast.show(outstandingAmount(updated) === 0 ? this.i18n.t('Fully paid back 🎉') : this.i18n.t('₹{n} recorded', { n: this.fmt(body.amount) }));
         this.quickAdd.notifyChanged();
       },
       error: err => {
         this.busyId = null;
-        const msg = err.error?.message || 'Could not save repayment';
+        const msg = err.error?.message || this.i18n.t('Could not save repayment');
         if (this.repayFormId === t._id) this.repayError = msg; else this.toast.show(msg);
       }
     });
   }
 
   removeRepayment(t: Transaction, repaymentId: string): void {
-    if (!t._id || !confirm('Remove this repayment?')) return;
+    if (!t._id || !confirm(this.i18n.t('Remove this repayment?'))) return;
     this.busyId = t._id;
     this.transactionService.deleteRepayment(t._id, repaymentId).subscribe({
       next: () => {
         this.busyId = null;
-        this.toast.show('Repayment removed');
+        this.toast.show(this.i18n.t('Repayment removed'));
         this.quickAdd.notifyChanged();
       },
       error: err => {
         this.busyId = null;
-        this.toast.show(err.error?.message || 'Could not remove repayment');
+        this.toast.show(err.error?.message || this.i18n.t('Could not remove repayment'));
       }
     });
   }
@@ -505,18 +510,18 @@ export class LoansComponent implements OnInit, OnDestroy {
       .map((t, i) => {
         const left = outstandingAmount(t);
         const back = repaidAmount(t);
-        let line = `${i + 1}. ₹${this.fmt(left)} from ${new Date(t.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
-        if (back > 0) line += ` (₹${this.fmt(back)} of ₹${this.fmt(t.amount)} already returned)`;
+        let line = this.i18n.t('{i}. ₹{n} from {date}', { i: this.fmt(i + 1), n: this.fmt(left), date: this.i18n.date(t.date, 'dm') });
+        if (back > 0) line += ' ' + this.i18n.t('(₹{a} of ₹{b} already returned)', { a: this.fmt(back), b: this.fmt(t.amount) });
         if (t.note) line += ` – ${t.note}`;
         return line;
       });
     const message = [
-      `Hi ${p.name.split(' ')[0]} 👋`,
+      this.i18n.t('Hi {name} 👋', { name: p.name.split(' ')[0] }),
       '',
-      `Just a gentle reminder about the money I lent you — ₹${this.fmt(p.net)} is pending:`,
+      this.i18n.t('Just a gentle reminder about the money I lent you — ₹{n} is pending:', { n: this.fmt(p.net) }),
       ...lines,
       '',
-      'Please return it whenever convenient. Thank you! 🙏'
+      this.i18n.t('Please return it whenever convenient. Thank you! 🙏')
     ].join('\n');
     window.open(`https://wa.me/${this.waNumber(p.mobile)}?text=${encodeURIComponent(message)}`, '_blank');
   }
@@ -530,19 +535,19 @@ export class LoansComponent implements OnInit, OnDestroy {
 
   editMobile(p: PersonView): void {
     if (!p.personId) return;
-    const value = prompt(`Mobile number for ${p.name}`, p.mobile);
+    const value = prompt(this.i18n.t('Mobile number for {name}', { name: p.name }), p.mobile);
     if (value === null) return;
     this.peopleService.updatePerson(p.personId, { name: p.name, relation: p.relation, mobile: value.trim() }).subscribe({
-      next: () => { this.toast.show('Number saved'); this.load(); },
-      error: err => this.toast.show(err.error?.message || 'Could not save number')
+      next: () => { this.toast.show(this.i18n.t('Number saved')); this.load(); },
+      error: err => this.toast.show(err.error?.message || this.i18n.t('Could not save number'))
     });
   }
 
   deletePerson(p: PersonView): void {
-    if (!p.personId || !confirm(`Delete ${p.name} from your contacts?`)) return;
+    if (!p.personId || !confirm(this.i18n.t('Delete {name} from your contacts?', { name: p.name }))) return;
     this.peopleService.deletePerson(p.personId).subscribe({
-      next: () => { this.toast.show('Contact deleted'); this.load(); },
-      error: err => this.toast.show(err.error?.message || 'Could not delete contact')
+      next: () => { this.toast.show(this.i18n.t('Contact deleted')); this.load(); },
+      error: err => this.toast.show(err.error?.message || this.i18n.t('Could not delete contact'))
     });
   }
 }

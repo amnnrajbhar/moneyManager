@@ -6,11 +6,13 @@ import { AuthService } from '../services/auth.service';
 import { ToastService } from '../services/toast.service';
 import { SeoService } from '../services/seo.service';
 import { AuthShellComponent } from './auth-shell.component';
+import { I18nService } from '../services/i18n.service';
+import { I18N_PIPES } from '../services/i18n.pipes';
 
 @Component({
   selector: 'app-reset-password',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterModule, AuthShellComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterModule, AuthShellComponent, ...I18N_PIPES],
   template: `
     <app-auth-shell [title]="success ? 'All set!' : 'Reset password'"
                     [subtitle]="success ? 'Your password has been changed.' : 'Enter your email and choose a new password.'">
@@ -21,44 +23,44 @@ import { AuthShellComponent } from './auth-shell.component';
         </div>
         <button type="button" (click)="router.navigate(['/login'])"
                 class="w-full h-[52px] rounded-2xl text-white font-semibold bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/30 active:scale-[0.98] transition">
-          Go to sign in
+          {{ 'Go to sign in' | t }}
         </button>
       </div>
 
       <form *ngIf="!success" [formGroup]="resetForm" (ngSubmit)="onSubmit()" novalidate>
         <label class="block mb-4">
-          <span class="block text-sm font-semibold text-slate-700 mb-1.5">Email</span>
+          <span class="block text-sm font-semibold text-slate-700 mb-1.5">{{ 'Email' | t }}</span>
           <span class="relative block">
             <i class="fas fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
             <input formControlName="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com"
                    class="ios-input !pl-11" [class.input-error]="invalid('email')" />
           </span>
-          <span *ngIf="invalid('email')" class="block text-xs text-red-600 mt-1 animate-fade-up">Enter a valid email address</span>
+          <span *ngIf="invalid('email')" class="block text-xs text-red-600 mt-1 animate-fade-up">{{ 'Enter a valid email address' | t }}</span>
         </label>
 
         <label class="block mb-4">
-          <span class="block text-sm font-semibold text-slate-700 mb-1.5">New password</span>
+          <span class="block text-sm font-semibold text-slate-700 mb-1.5">{{ 'New password' | t }}</span>
           <span class="relative block">
             <i class="fas fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-            <input formControlName="password" [type]="showPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="At least 6 characters"
+            <input formControlName="password" [type]="showPassword ? 'text' : 'password'" autocomplete="new-password" [placeholder]="'At least 6 characters' | t"
                    class="ios-input !pl-11 !pr-12" [class.input-error]="invalid('password')" />
-            <button type="button" (click)="showPassword = !showPassword" [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"
+            <button type="button" (click)="showPassword = !showPassword" [attr.aria-label]="(showPassword ? 'Hide password' : 'Show password') | t"
                     class="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 grid place-items-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-500/10 transition">
               <i class="fas" [ngClass]="showPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
             </button>
           </span>
-          <span *ngIf="invalid('password')" class="block text-xs text-red-600 mt-1 animate-fade-up">At least 6 characters</span>
+          <span *ngIf="invalid('password')" class="block text-xs text-red-600 mt-1 animate-fade-up">{{ 'At least 6 characters' | t }}</span>
         </label>
 
         <label class="block mb-5">
-          <span class="block text-sm font-semibold text-slate-700 mb-1.5">Confirm password</span>
+          <span class="block text-sm font-semibold text-slate-700 mb-1.5">{{ 'Confirm password' | t }}</span>
           <span class="relative block">
             <i class="fas fa-shield-halved absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-            <input formControlName="confirmPassword" [type]="showPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="Type it again"
+            <input formControlName="confirmPassword" [type]="showPassword ? 'text' : 'password'" autocomplete="new-password" [placeholder]="'Type it again' | t"
                    class="ios-input !pl-11 !pr-11" [class.input-error]="mismatch" />
             <i *ngIf="matches" class="fas fa-circle-check absolute right-4 top-1/2 -translate-y-1/2 text-emerald-500 animate-scale-in"></i>
           </span>
-          <span *ngIf="mismatch" class="block text-xs text-red-600 mt-1 animate-fade-up">Passwords don't match</span>
+          <span *ngIf="mismatch" class="block text-xs text-red-600 mt-1 animate-fade-up">{{ "Passwords don't match" | t }}</span>
         </label>
 
         <div *ngIf="error" class="mb-4 flex items-center gap-2 rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-700 animate-shake" role="alert">
@@ -71,15 +73,15 @@ import { AuthShellComponent } from './auth-shell.component';
                        active:scale-[0.98] transition-all duration-300 disabled:opacity-50 disabled:shadow-none">
           <span class="relative inline-flex items-center gap-2">
             <i *ngIf="loading" class="fas fa-circle-notch animate-spin"></i>
-            {{ loading ? 'Resetting…' : 'Reset password' }}
+            {{ (loading ? 'Resetting…' : 'Reset password') | t }}
           </span>
         </button>
         <p *ngIf="loading" class="text-xs text-slate-500 text-center mt-3 animate-fade-up">
-          The server may take up to 30 seconds to wake up.
+          {{ 'The server may take up to 30 seconds to wake up.' | t }}
         </p>
       </form>
 
-      <p footer>Remembered it? <a routerLink="/login" class="font-semibold text-blue-600 hover:text-blue-700">Sign in</a></p>
+      <p footer>{{ 'Remembered it?' | t }} <a routerLink="/login" class="font-semibold text-blue-600 hover:text-blue-700">{{ 'Sign in' | t }}</a></p>
     </app-auth-shell>
   `
 })
@@ -95,7 +97,8 @@ export class ResetPasswordComponent implements OnInit {
     private authService: AuthService,
     public router: Router,
     private toastService: ToastService,
-    private seoService: SeoService
+    private seoService: SeoService,
+    private i18n: I18nService
   ) {
     this.resetForm = this.fb.group({
       email: ['', [Validators.required, Validators.email]],
@@ -145,12 +148,12 @@ export class ResetPasswordComponent implements OnInit {
 
     this.authService.resetPassword(email, password).subscribe({
       next: () => {
-        this.toastService.show('Password reset successfully!');
+        this.toastService.show(this.i18n.t('Password reset successfully!'));
         this.success = true;
         this.loading = false;
       },
       error: (err) => {
-        this.error = err.error?.message || 'Password reset failed';
+        this.error = err.error?.message || this.i18n.t('Password reset failed');
         this.loading = false;
       }
     });

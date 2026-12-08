@@ -4,7 +4,7 @@ const EmiLoan = require('../models/EmiLoan');
 const Transaction = require('../models/Transaction');
 const auth = require('../middleware/auth');
 const { cleanEmiLoan, toAmount, toDate, toText } = require('../validation');
-const { replay, nextEmiAmount } = require('../emi');
+const { replay, nextEmiAmount, emiFor, monthsFor } = require('../emi');
 
 const router = express.Router();
 
@@ -93,7 +93,7 @@ router.post('/:id/emi', auth, async (req, res) => {
     if (state.balance <= 0) return res.status(400).json({ message: 'This loan is already fully repaid' });
 
     const date = toDate(req.body.date) || new Date();
-    const amount = nextEmiAmount(state, loan.annualRate);
+    const amount = nextEmiAmount(state);
     const number = state.emisPaid + 1;
 
     const expense = await createExpense(req, loan, amount, date, `${loan.name} · EMI ${number}`);
@@ -136,6 +136,127 @@ router.post('/:id/prepay', auth, async (req, res) => {
       await Transaction.deleteOne({ _id: expense._id });
       throw err;
     }
+    res.status(201).json(loan);
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Subsidy / credit to the loan (e.g. PMAY): lowers principal, NOT an expense.
+// { amount, date, mode: 'reduce_tenure' | 'reduce_emi', note? }
+router.post('/:id/credit', auth, async (req, res) => {
+  try {
+    const loan = await findLoan(req, res);
+    if (!loan) return;
+    const amount = toAmount(req.body.amount);
+    if (amount === null) return res.status(400).json({ message: 'Amount must be greater than 0' });
+    const state = replay(loan);
+    if (state.balance <= 0) return res.status(400).json({ message: 'This loan is already fully repaid' });
+    if (amount > state.balance) return res.status(400).json({ message: `Only ₹${state.balance} is outstanding` });
+
+    loan.entries.push({
+      kind: 'credit',
+      amount,
+      date: toDate(req.body.date) || new Date(),
+      mode: req.body.mode === 'reduce_emi' ? 'reduce_emi' : 'reduce_tenure',
+      note: toText(req.body.note, 200)
+    });
+    await loan.save();
+    res.status(201).json(loan);
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Floating rate changed: { annualRate, date, mode: 'keep_emi' (tenure changes) | 'keep_tenure' (EMI changes) }
+router.post('/:id/rate', auth, async (req, res) => {
+  try {
+    const loan = await findLoan(req, res);
+    if (!loan) return;
+    const rate = Number(req.body.annualRate);
+    if (!Number.isFinite(rate) || rate < 0 || rate > 60) {
+      return res.status(400).json({ message: 'Interest rate must be between 0 and 60%' });
+    }
+    const mode = req.body.mode === 'keep_tenure' ? 'keep_tenure' : 'keep_emi';
+    const state = replay(loan);
+    if (mode === 'keep_emi' && !Number.isFinite(monthsFor(state.balance, state.emi, rate))) {
+      return res.status(400).json({ message: 'At this rate the current EMI would not cover the interest. Choose "change EMI" instead.' });
+    }
+    loan.entries.push({ kind: 'rate', rate: Math.round(rate * 1000) / 1000, mode, date: toDate(req.body.date) || new Date() });
+    await loan.save();
+    res.status(201).json(loan);
+  } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Match the bank: { balance, annualRate, emi?, remaining?, nextDue?, emisPaid?, interestPaid?, date? }
+// EMI or EMIs-left may be left out; the missing one is worked out from the others.
+router.post('/:id/sync', auth, async (req, res) => {
+  try {
+    const loan = await findLoan(req, res);
+    if (!loan) return;
+
+    const balance = toAmount(req.body.balance, { allowZero: true });
+    if (balance === null) return res.status(400).json({ message: 'Enter the outstanding principal from your bank' });
+    if (balance > loan.principal * 1.5) return res.status(400).json({ message: 'Outstanding looks too high for this loan' });
+
+    const rate = Number(req.body.annualRate);
+    if (!Number.isFinite(rate) || rate < 0 || rate > 60) {
+      return res.status(400).json({ message: 'Interest rate must be between 0 and 60%' });
+    }
+
+    const optInt = (v, max) => {
+      if (v === undefined || v === null || v === '') return undefined;
+      const n = Number(v);
+      return Number.isInteger(n) && n >= 0 && n <= max ? n : null;
+    };
+    let remaining = optInt(req.body.remaining, 600);
+    if (remaining === null) return res.status(400).json({ message: 'EMIs left must be a whole number' });
+    const emisPaid = optInt(req.body.emisPaid, 600);
+    if (emisPaid === null) return res.status(400).json({ message: 'EMIs paid must be a whole number' });
+
+    let emi;
+    if (req.body.emi !== undefined && req.body.emi !== null && req.body.emi !== '') {
+      emi = toAmount(req.body.emi);
+      if (emi === null) return res.status(400).json({ message: 'EMI must be greater than 0' });
+    }
+
+    const current = replay(loan);
+    if (balance > 0) {
+      if (emi === undefined && remaining === undefined) emi = current.emi;
+      if (emi === undefined) emi = emiFor(balance, rate, remaining);
+      if (remaining === undefined) {
+        remaining = monthsFor(balance, emi, rate);
+        if (!Number.isFinite(remaining)) {
+          return res.status(400).json({ message: "That EMI doesn't cover the monthly interest — check the EMI or rate" });
+        }
+      }
+      if (remaining < 1) return res.status(400).json({ message: 'EMIs left must be at least 1' });
+    } else {
+      emi = 0;
+      remaining = 0;
+    }
+
+    let interestPaid;
+    if (req.body.interestPaid !== undefined && req.body.interestPaid !== null && req.body.interestPaid !== '') {
+      interestPaid = toAmount(req.body.interestPaid, { allowZero: true });
+      if (interestPaid === null) return res.status(400).json({ message: 'Interest paid must be 0 or more' });
+    }
+
+    loan.entries.push({
+      kind: 'sync',
+      date: toDate(req.body.date) || new Date(),
+      balance,
+      rate: Math.round(rate * 1000) / 1000,
+      emi,
+      remaining,
+      emisPaid,
+      interestPaid,
+      nextDue: toDate(req.body.nextDue) || undefined,
+      note: toText(req.body.note, 200)
+    });
+    await loan.save();
     res.status(201).json(loan);
   } catch (error) {
     res.status(500).json({ message: 'Server error' });

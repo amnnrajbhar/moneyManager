@@ -3,11 +3,14 @@ import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { SeoService } from '../services/seo.service';
 import { AuthService } from '../services/auth.service';
+import { I18nService } from '../services/i18n.service';
+import { ThemeService } from '../services/theme.service';
+import { I18N_PIPES } from '../services/i18n.pipes';
 
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, ...I18N_PIPES],
   template: `
     <div class="min-h-screen">
       <!-- Floating glass nav -->
@@ -18,14 +21,22 @@ import { AuthService } from '../services/auth.service';
             <span class="h-9 w-9 grid place-items-center rounded-xl bg-gradient-to-br from-blue-500 to-violet-600 text-white shadow-md">
               <i class="fas fa-indian-rupee-sign text-sm"></i>
             </span>
-            <span class="font-bold tracking-tight text-slate-900">Money Manager</span>
+            <span class="font-bold tracking-tight text-slate-900">{{ 'Money Manager' | t }}</span>
           </a>
           <div class="flex items-center gap-1.5">
+            <button type="button" (click)="i18n.set(i18n.isHindi() ? 'en' : 'hi')" [attr.aria-label]="'Change language' | t"
+                    class="px-3 py-2 text-sm font-semibold text-slate-700 rounded-full hover:bg-slate-500/10 transition">
+              {{ i18n.isHindi() ? 'EN' : 'हिं' }}
+            </button>
+            <button type="button" (click)="theme.set(theme.resolved() === 'dark' ? 'light' : 'dark')" [attr.aria-label]="'Switch light or dark mode' | t"
+                    class="h-9 w-9 grid place-items-center text-slate-700 rounded-full hover:bg-slate-500/10 transition">
+              <i class="fas" [ngClass]="theme.resolved() === 'dark' ? 'fa-sun' : 'fa-moon'"></i>
+            </button>
             <ng-container *ngIf="!signedIn">
-              <a routerLink="/login" class="px-4 py-2 text-sm font-semibold text-slate-700 rounded-full hover:bg-slate-500/10 transition">Login</a>
-              <a routerLink="/register" class="px-4 py-2 text-sm font-semibold text-white rounded-full bg-gradient-to-r from-blue-500 to-violet-600 shadow-md shadow-indigo-500/30 active:scale-95 transition">Get Started</a>
+              <a routerLink="/login" class="px-4 py-2 text-sm font-semibold text-slate-700 rounded-full hover:bg-slate-500/10 transition">{{ 'Login' | t }}</a>
+              <a routerLink="/register" class="px-4 py-2 text-sm font-semibold text-white rounded-full bg-gradient-to-r from-blue-500 to-violet-600 shadow-md shadow-indigo-500/30 active:scale-95 transition">{{ 'Get Started' | t }}</a>
             </ng-container>
-            <a *ngIf="signedIn" routerLink="/dashboard" class="px-4 py-2 text-sm font-semibold text-white rounded-full bg-gradient-to-r from-blue-500 to-violet-600 shadow-md active:scale-95 transition">Open app <i class="fas fa-arrow-right text-xs ml-1"></i></a>
+            <a *ngIf="signedIn" routerLink="/dashboard" class="px-4 py-2 text-sm font-semibold text-white rounded-full bg-gradient-to-r from-blue-500 to-violet-600 shadow-md active:scale-95 transition">{{ 'Open app' | t }} <i class="fas fa-arrow-right text-xs ml-1"></i></a>
           </div>
         </nav>
       </header>
@@ -35,24 +46,23 @@ import { AuthService } from '../services/auth.service';
         <section class="grid lg:grid-cols-[1.1fr_1fr] gap-10 items-center pt-14 sm:pt-20 pb-16">
           <div class="text-center lg:text-left">
             <span class="inline-flex items-center gap-2 rounded-full bg-white/70 backdrop-blur px-3 py-1 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200 mb-5 animate-fade-up">
-              <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Free · No ads · Made for India
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span> {{ 'Free · No ads · Made for India' | t }}
             </span>
             <h1 class="text-[34px] sm:text-5xl lg:text-[56px] font-bold tracking-tight leading-[1.08] text-slate-900 mb-5 animate-fade-up" style="animation-delay: 60ms">
-              Money Manager - Track Expenses &amp;
-              <span class="bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 bg-clip-text text-transparent">Manage Personal Finance</span>
+              {{ 'Money Manager - Track Expenses &' | t }}
+              <span class="bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 bg-clip-text text-transparent">{{ 'Manage Personal Finance' | t }}</span>
             </h1>
-            <h2 class="text-lg sm:text-xl text-slate-600 mb-4 animate-fade-up" style="animation-delay: 120ms">Your Complete Budget Tracker and Expense Management Solution</h2>
+            <h2 class="text-lg sm:text-xl text-slate-600 mb-4 animate-fade-up" style="animation-delay: 120ms">{{ 'Your Complete Budget Tracker and Expense Management Solution' | t }}</h2>
             <p class="text-slate-500 max-w-xl mx-auto lg:mx-0 mb-8 animate-fade-up" style="animation-delay: 160ms">
-              Take control of your finances with our powerful money manager app. Track expenses, manage income,
-              build your investment portfolio, and monitor borrowings all in one place.
+              {{ 'Take control of your finances with our powerful money manager app. Track expenses, manage income, build your investment portfolio, and monitor borrowings all in one place.' | t }}
             </p>
             <div class="flex flex-col sm:flex-row gap-3 justify-center lg:justify-start animate-fade-up" style="animation-delay: 200ms">
               <a [routerLink]="signedIn ? '/dashboard' : '/register'"
                  class="group relative overflow-hidden px-7 py-4 rounded-2xl text-white font-semibold bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-600 shadow-xl shadow-indigo-500/30 active:scale-[0.98] transition">
                 <span class="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-white/25 blur-md animate-shine"></span>
-                <span class="relative">{{ signedIn ? 'Open your dashboard' : 'Start Managing Money Free' }} <i class="fas fa-arrow-right ml-1 text-sm transition-transform group-hover:translate-x-1"></i></span>
+                <span class="relative">{{ (signedIn ? 'Open your dashboard' : 'Start Managing Money Free') | t }} <i class="fas fa-arrow-right ml-1 text-sm transition-transform group-hover:translate-x-1"></i></span>
               </a>
-              <a *ngIf="!signedIn" routerLink="/login" class="px-7 py-4 rounded-2xl font-semibold text-slate-800 bg-white/70 backdrop-blur border border-white shadow-sm hover:bg-white transition">Sign In</a>
+              <a *ngIf="!signedIn" routerLink="/login" class="px-7 py-4 rounded-2xl font-semibold text-slate-800 bg-white/70 backdrop-blur border border-white shadow-sm hover:bg-white transition">{{ 'Sign in' | t }}</a>
             </div>
           </div>
 
@@ -88,28 +98,28 @@ import { AuthService } from '../services/auth.service';
 
         <!-- Features -->
         <section class="pb-16">
-          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-center text-slate-900 mb-3">Complete Personal Finance Manager</h2>
-          <p class="text-center text-slate-500 mb-10">Everything you need, nothing you don't.</p>
+          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-center text-slate-900 mb-3">{{ 'Complete Personal Finance Manager' | t }}</h2>
+          <p class="text-center text-slate-500 mb-10">{{ "Everything you need, nothing you don't." | t }}</p>
           <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div *ngFor="let f of features; let i = index" class="group glass p-6 transition-all duration-500 ease-spring hover:-translate-y-1.5 hover:shadow-2xl animate-fade-up"
                  [style.animationDelay.ms]="i * 70">
               <span class="h-12 w-12 grid place-items-center rounded-2xl text-white text-lg mb-4 shadow-lg transition-transform duration-500 ease-spring group-hover:scale-110 group-hover:-rotate-6"
                     [style.background]="f.color"><i class="fas" [ngClass]="f.icon"></i></span>
-              <h3 class="text-lg font-bold text-slate-900 mb-1.5">{{ f.title }}</h3>
-              <p class="text-sm text-slate-600">{{ f.text }}</p>
+              <h3 class="text-lg font-bold text-slate-900 mb-1.5">{{ f.title | t }}</h3>
+              <p class="text-sm text-slate-600">{{ f.text | t }}</p>
             </div>
           </div>
         </section>
 
         <!-- Benefits -->
         <section class="glass p-6 sm:p-10 mb-16">
-          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-center text-slate-900 mb-8">Why Choose Our Money Manager App?</h2>
+          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-center text-slate-900 mb-8">{{ 'Why Choose Our Money Manager App?' | t }}</h2>
           <div class="grid md:grid-cols-2 gap-6">
             <div *ngFor="let b of benefits" class="flex items-start gap-3">
               <span class="h-8 w-8 shrink-0 grid place-items-center rounded-full bg-emerald-500/15 text-emerald-600"><i class="fas fa-check text-sm"></i></span>
               <div>
-                <h3 class="font-semibold text-slate-900 mb-0.5">{{ b.title }}</h3>
-                <p class="text-sm text-slate-600">{{ b.text }}</p>
+                <h3 class="font-semibold text-slate-900 mb-0.5">{{ b.title | t }}</h3>
+                <p class="text-sm text-slate-600">{{ b.text | t }}</p>
               </div>
             </div>
           </div>
@@ -120,18 +130,18 @@ import { AuthService } from '../services/auth.service';
                         bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 shadow-2xl shadow-indigo-500/30">
           <div class="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10"></div>
           <div class="absolute -left-10 -bottom-24 h-56 w-56 rounded-full bg-white/10"></div>
-          <h2 class="relative text-3xl sm:text-4xl font-bold tracking-tight mb-3">Start Managing Your Personal Finance Today</h2>
-          <p class="relative text-white/85 mb-7">Join thousands using our money manager app to track expenses and build wealth</p>
+          <h2 class="relative text-3xl sm:text-4xl font-bold tracking-tight mb-3">{{ 'Start Managing Your Personal Finance Today' | t }}</h2>
+          <p class="relative text-white/85 mb-7">{{ 'Join thousands using our money manager app to track expenses and build wealth' | t }}</p>
           <a [routerLink]="signedIn ? '/dashboard' : '/register'"
              class="relative inline-flex items-center gap-2 px-8 py-4 rounded-2xl bg-white text-indigo-700 font-bold shadow-xl hover:scale-[1.03] active:scale-[0.98] transition">
-            {{ signedIn ? 'Open dashboard' : 'Create Free Account' }} <i class="fas fa-arrow-right text-sm"></i>
+            {{ (signedIn ? 'Open dashboard' : 'Create Free Account') | t }} <i class="fas fa-arrow-right text-sm"></i>
           </a>
         </section>
       </main>
 
       <footer class="text-center pb-10 px-4">
-        <p class="text-sm text-slate-600">© 2026 Money Manager - Best Expense Tracker &amp; Budget Tracker App</p>
-        <p class="text-xs text-slate-400 mt-1">Track expenses • Manage money • Build wealth</p>
+        <p class="text-sm text-slate-600">© {{ '2026' | digits }} {{ 'Money Manager - Best Expense Tracker & Budget Tracker App' | t }}</p>
+        <p class="text-xs text-slate-400 mt-1">{{ 'Track expenses • Manage money • Build wealth' | t }}</p>
       </footer>
     </div>
   `
@@ -164,7 +174,9 @@ export class HomeComponent implements OnInit {
   constructor(
     private router: Router,
     private seoService: SeoService,
-    private authService: AuthService
+    private authService: AuthService,
+    public i18n: I18nService,
+    public theme: ThemeService
   ) {}
 
   ngOnInit(): void {
