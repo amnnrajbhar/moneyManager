@@ -114,7 +114,47 @@ function cleanRepayment(input) {
   return { value: { amount, date, note: toText(input.note, 200) } };
 }
 
+const EMI_LOAN_TYPES = ['home', 'car', 'personal', 'education', 'gold', 'other'];
+
+/** New EMI loan: terms are checked once and then fixed. */
+function cleanEmiLoan(input) {
+  const name = toText(input.name, 80);
+  if (!name) return { error: 'Give the loan a name' };
+  const type = EMI_LOAN_TYPES.includes(input.type) ? input.type : 'other';
+
+  const principal = toAmount(input.principal);
+  if (principal === null) return { error: 'Loan amount must be greater than 0' };
+
+  const annualRate = Number(input.annualRate);
+  if (!Number.isFinite(annualRate) || annualRate < 0 || annualRate > 60) {
+    return { error: 'Interest rate must be between 0 and 60%' };
+  }
+
+  const tenureMonths = Number(input.tenureMonths);
+  if (!Number.isInteger(tenureMonths) || tenureMonths < 1 || tenureMonths > 480) {
+    return { error: 'Tenure must be 1 to 480 months (40 years)' };
+  }
+
+  const startDate = toDate(input.startDate);
+  if (!startDate) return { error: 'Choose the first EMI date' };
+
+  const emisPaidBefore = input.emisPaidBefore === undefined || input.emisPaidBefore === '' ? 0 : Number(input.emisPaidBefore);
+  if (!Number.isInteger(emisPaidBefore) || emisPaidBefore < 0 || emisPaidBefore >= tenureMonths) {
+    return { error: 'EMIs already paid must be a whole number below the tenure' };
+  }
+
+  return {
+    value: {
+      name, type, lender: toText(input.lender, 80), principal,
+      annualRate: Math.round(annualRate * 1000) / 1000, tenureMonths, startDate, emisPaidBefore
+    }
+  };
+}
+
 /** A price: number >= 0, or null if invalid. */
 const toPrice = (raw) => toAmount(raw, { allowZero: true });
 
-module.exports = { cleanTransaction, cleanPerson, cleanPortfolioItem, cleanRepayment, toPrice, round2 };
+module.exports = {
+  cleanTransaction, cleanPerson, cleanPortfolioItem, cleanRepayment, cleanEmiLoan,
+  toPrice, toAmount, toDate, toText, round2
+};

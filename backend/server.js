@@ -8,6 +8,7 @@ const transactionRoutes = require('./routes/transactions');
 const peopleRoutes = require('./routes/people');
 const portfolioRoutes = require('./routes/portfolio');
 const userBalanceRoutes = require('./routes/userBalance');
+const emiLoanRoutes = require('./routes/emiLoans');
 
 const app = express();
 
@@ -26,6 +27,7 @@ app.use('/api/transactions', transactionRoutes);
 app.use('/api/people', peopleRoutes);
 app.use('/api/portfolio', portfolioRoutes);
 app.use('/api/user-balance', userBalanceRoutes);
+app.use('/api/emi-loans', emiLoanRoutes);
 
 // Error handling
 app.use((err, req, res, next) => {
